@@ -13,12 +13,14 @@ import {
   List,
   Calendar,
   Share2,
-  Home
+  Home,
+  FileText
 } from 'lucide-react';
 import { Article, SiteSettings } from '../types/blog';
 import { AuthorBadge } from './AuthorBadge';
 import { SmartAdBanner } from './SmartAdBanner';
 import { SubpageBreadcrumb } from './SubpageBreadcrumb';
+import { parseAtelierSpec } from '../utils/atelierBlueprint';
 
 interface ArticlesViewProps {
   articles: Article[];
@@ -68,14 +70,21 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
 
     // Category filter
     if (selectedCategory !== 'الكل' && selectedCategory !== 'All') {
-      if (selectedCategory === 'أحدث الأخبار والمستجدات' || selectedCategory === 'أخبار الديكور والدهانات') {
-        result = result.filter(
-          (a) =>
-            a.category === 'أحدث الأخبار والمستجدات' ||
-            a.category === 'أخبار الديكور والدهانات' ||
-            (typeof a.id === 'string' && a.id.startsWith('post-news-')) ||
-            (Array.isArray(a.tags) && a.tags.some((t) => typeof t === 'string' && (t.includes('أخبار') || t.includes('2026'))))
-        );
+      if (
+        selectedCategory === 'دراسات مشاريع متكاملة' ||
+        selectedCategory === 'أحدث الأخبار والمستجدات' ||
+        selectedCategory === 'أخبار الديكور والدهانات'
+      ) {
+        result = result.filter((a) => {
+          const spec = parseAtelierSpec(a.content);
+          return (
+            a.category === selectedCategory ||
+            a.category === 'دراسات مشاريع متكاملة' ||
+            a.category === 'الاستلام الهندسي وحصر الكميات' ||
+            spec?.formatId === 'SPACE_TRANSFORMATION' ||
+            spec?.formatId === 'COST_BOQ_GUIDE'
+          );
+        });
       } else {
         result = result.filter((a) => a.category === selectedCategory);
       }
@@ -124,10 +133,10 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
 
   return (
     <div className="space-y-8 pb-16 animate-in fade-in duration-300">
-      {/* Interactive Breadcrumb Navigation: Homepage > Articles & News */}
+      {/* Interactive Breadcrumb Navigation: Homepage > Spec Library */}
       <SubpageBreadcrumb
         isAr={isAr}
-        currentPageTitle={isAr ? 'أرشيف المقالات والأخبار' : 'Articles & News Archive'}
+        currentPageTitle={isAr ? 'مكتبة ملفات المواصفات الهندسية' : 'Engineering Spec Dossiers'}
         onNavigateHome={onNavigateHome || (() => window.location.hash = '')}
       />
 
@@ -136,15 +145,15 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-800/80 text-stone-200 text-xs font-semibold backdrop-blur-sm border border-zinc-600/50">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>{isAr ? 'أرشيف المقالات والمستجدات الإخبارية' : 'Articles & News Archive'}</span>
+            <span>{isAr ? 'مكتبة المواصفات الهندسية — Atelier Blueprint v2' : 'Engineering Spec Library'}</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-black">
-            {isAr ? 'مقالات وأخبار الرياض للتشطيب الداخلي والدهانات' : 'Al-Riyadh Decor & Paints Articles'}
+            {isAr ? 'ملفات المواصفات وأدلة التشطيب المتكامل' : 'Al-Riyadh Architectural Spec Library'}
           </h1>
           <p className="text-stone-300 text-xs sm:text-sm leading-relaxed">
             {isAr
-              ? `مكتبة متكاملة من الدروس العملية وأخبار الأسواق في دهانات الحوائط، بديل الخشب والرخام، وتنسيق الألوان بإشراف خبير التشطيبات «${authorName}».`
-              : `A curated collection of modern paint guides, marble/wood alternatives, and decor news led by ${authorName}.`}
+              ? `مكتبة هندسية منظمة تشمل مواصفات التأسيس والمحارة، الأسقف والإضاءة، التكسيات والأرضيات، أنظمة الدهانات، وبروتوكولات الاستلام بإشراف «${authorName}».`
+              : `Structured technical dossiers across all interior finishing phases supervised by ${authorName}.`}
           </p>
 
           {onNavigateHome && (
@@ -251,74 +260,194 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
       <div className="flex items-center justify-between text-xs text-stone-600 dark:text-stone-400 px-1">
         <span>
           {isAr
-            ? `عرض ${paginatedArticles.length} من إجمالي ${filteredArticles.length} مقال`
-            : `Showing ${paginatedArticles.length} of ${filteredArticles.length} articles`}
+            ? `عرض ${paginatedArticles.length} من إجمالي ${filteredArticles.length} ملف مواصفات`
+            : `Showing ${paginatedArticles.length} of ${filteredArticles.length} dossiers`}
         </span>
         <span className="bg-[#EADFD0] dark:bg-zinc-800 px-2.5 py-1 rounded-lg font-medium border border-[#D8CBB8] dark:border-zinc-700">
-          {isAr ? `${pageSize} مقالات في الصفحة (محددة في الإعدادات)` : `${pageSize} posts per page`}
+          {isAr ? `${pageSize} ملفات في الصفحة` : `${pageSize} dossiers per page`}
         </span>
       </div>
 
       {/* Articles Feed */}
-      {paginatedArticles.length === 0 ? (
+      {articles.length === 0 ? (
+        <div className="text-center py-16 bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl border border-[#D8CBB8] dark:border-zinc-800 p-8 space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-black via-zinc-700 to-black text-amber-300 flex items-center justify-center mx-auto">
+            <FileText className="w-6 h-6" />
+          </div>
+          <h3 className="font-bold text-zinc-900 dark:text-white">
+            {isAr ? 'المكتبة الهندسية جاهزة لإصدار النسق الجديد' : 'Studio Spec Library Freshly Reset'}
+          </h3>
+          <p className="text-xs text-stone-600 dark:text-stone-400 max-w-md mx-auto">
+            {isAr
+              ? `تم مسح الأرشيف السابق بالكامل. سيتم هنا عرض ملفات المواصفات الجديدة المعتمدة في التشطيب المتكامل بإشراف «${authorName}».`
+              : 'All legacy posts have been removed. New Atelier Blueprint v2 dossiers published by the studio will appear here.'}
+          </p>
+        </div>
+      ) : paginatedArticles.length === 0 ? (
         <div className="text-center py-16 bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl border border-[#D8CBB8] dark:border-zinc-800 p-8 space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-[#EADFD0] dark:bg-zinc-800 text-stone-500 flex items-center justify-center mx-auto">
             <Search className="w-6 h-6" />
           </div>
           <h3 className="font-bold text-zinc-900 dark:text-white">
-            {isAr ? 'لم يتم العثور على مقالات مطابقة' : 'No articles match your query'}
+            {isAr ? 'لم يتم العثور على ملفات مواصفات مطابقة' : 'No dossiers match your query'}
           </h3>
           <p className="text-xs text-stone-600 dark:text-stone-400">
-            {isAr ? 'جرب البحث بكلمات أخرى أو اختر تصنيفاً مختلفاً' : 'Try searching for other terms or select another category'}
+            {isAr ? 'جرب البحث بكلمات أخرى أو اختر مرحلة تشطيب مختلفة' : 'Try searching for other terms or select another finishing phase'}
           </p>
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {paginatedArticles.map((article) => (
-            <article
-              key={article.id}
-              className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl overflow-hidden border border-[#D8CBB8] dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group"
-            >
-              <div
-                onClick={() => onSelectArticle(article)}
-                className="relative h-48 overflow-hidden cursor-pointer"
+          {paginatedArticles.map((article) => {
+            const spec = parseAtelierSpec(article.content);
+            return (
+              <article
+                key={article.id}
+                className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl overflow-hidden border border-[#D8CBB8] dark:border-zinc-800 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group"
               >
-                <img
-                  src={article.featuredImage}
-                  alt={article.title}
-                  loading="lazy"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (!target.src.includes('photo-1618221195710')) {
-                      target.src = 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80';
-                    }
-                  }}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <span className="absolute top-3 start-3 px-2.5 py-1 rounded-full bg-zinc-950/80 backdrop-blur-md text-white text-[11px] font-bold">
-                  {article.category}
-                </span>
-                {article.isAutoPublished && (
-                  <span className="absolute top-3 end-3 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase flex items-center gap-1 shadow-sm">
-                    <Sparkles className="w-2.5 h-2.5" />
-                    24h AI
+                <div
+                  onClick={() => onSelectArticle(article)}
+                  className="relative h-48 overflow-hidden cursor-pointer"
+                >
+                  <img
+                    src={article.featuredImage}
+                    alt={article.title}
+                    loading="lazy"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('photo-1618221195710')) {
+                        target.src = 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80';
+                      }
+                    }}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute top-3 start-3 px-2.5 py-1 rounded-full bg-zinc-950/80 backdrop-blur-md text-white text-[11px] font-bold">
+                    {article.category}
                   </span>
-                )}
-              </div>
+                  {article.isAutoPublished && (
+                    <span className="absolute top-3 end-3 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase flex items-center gap-1 shadow-sm">
+                      <Sparkles className="w-2.5 h-2.5" />
+                      24h AI
+                    </span>
+                  )}
+                </div>
 
-              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
+                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>{new Date(article.publishedAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}</span>
+                      <span>•</span>
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{article.readingTime} {isAr ? 'دقائق' : 'min'}</span>
+                      {spec && (
+                        <span className="px-2 py-0.5 rounded bg-[#EADFD0] dark:bg-zinc-800 text-zinc-900 dark:text-amber-300 text-[10px] font-bold">
+                          {spec.formatLabel}
+                        </span>
+                      )}
+                    </div>
+
+                    <h3
+                      onClick={() => onSelectArticle(article)}
+                      className="font-bold text-base text-zinc-900 dark:text-white group-hover:text-stone-700 dark:group-hover:text-amber-300 transition-colors line-clamp-2 cursor-pointer leading-snug"
+                    >
+                      {article.title}
+                    </h3>
+
+                    <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 leading-relaxed">
+                      {article.excerpt}
+                    </p>
+
+                    {spec && (
+                      <div className="flex flex-wrap gap-1 text-[10px] text-stone-700 dark:text-stone-300 pt-1">
+                        <span className="px-2 py-0.5 rounded bg-[#EADFD0]/75 dark:bg-zinc-800 border border-[#D8CBB8]/60 dark:border-zinc-700">
+                          {spec.spaceType}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#EADFD0]/75 dark:bg-zinc-800 border border-[#D8CBB8]/60 dark:border-zinc-700">
+                          {spec.budgetTier}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-[#D8CBB8]/60 dark:border-zinc-800 flex items-center justify-between text-xs">
+                    <AuthorBadge
+                      name={article.author?.name || authorName}
+                      size="sm"
+                      showAuthorLabel={true}
+                      prefix={isAr ? 'إشراف:' : 'Director:'}
+                      role={article.author?.role}
+                    />
+
+                    <div className="flex items-center gap-2 text-stone-500">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenShareModal(article);
+                        }}
+                        className="p-1.5 rounded-lg hover:text-zinc-900 dark:hover:text-white hover:bg-[#EADFD0] dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                        title={isAr ? 'مشاركة رابط الملف' : 'Share link'}
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="flex items-center gap-1 text-[11px]">
+                        <Eye className="w-3 h-3" />
+                        {article.views}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        /* List Mode */
+        <div className="space-y-4">
+          {paginatedArticles.map((article) => {
+            const spec = parseAtelierSpec(article.content);
+            return (
+              <article
+                key={article.id}
+                className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl p-4 sm:p-5 border border-[#D8CBB8] dark:border-zinc-800 shadow-sm hover:shadow-lg transition-all flex flex-col sm:flex-row gap-5 items-center group"
+              >
+                <div
+                  onClick={() => onSelectArticle(article)}
+                  className="w-full sm:w-52 h-40 rounded-2xl overflow-hidden shrink-0 cursor-pointer relative"
+                >
+                  <img
+                    src={article.featuredImage}
+                    alt={article.title}
+                    loading="lazy"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes('photo-1618221195710')) {
+                        target.src = 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80';
+                      }
+                    }}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute top-2 start-2 px-2 py-0.5 rounded-full bg-zinc-950/80 text-white text-[10px] font-bold">
+                    {article.category}
+                  </span>
+                </div>
+
+                <div className="flex-1 space-y-2.5 w-full">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>{new Date(article.publishedAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}</span>
                     <span>•</span>
                     <Clock className="w-3.5 h-3.5" />
                     <span>{article.readingTime} {isAr ? 'دقائق' : 'min'}</span>
+                    {spec && (
+                      <span className="px-2 py-0.5 rounded bg-[#EADFD0] dark:bg-zinc-800 text-zinc-900 dark:text-amber-300 text-[10px] font-bold">
+                        {spec.spaceType} • {spec.budgetTier} • {spec.duration}
+                      </span>
+                    )}
                   </div>
 
                   <h3
                     onClick={() => onSelectArticle(article)}
-                    className="font-bold text-base text-zinc-900 dark:text-white group-hover:text-stone-700 dark:group-hover:text-amber-300 transition-colors line-clamp-2 cursor-pointer leading-snug"
+                    className="font-bold text-base sm:text-lg text-zinc-900 dark:text-white group-hover:text-stone-700 dark:group-hover:text-amber-300 transition-colors cursor-pointer leading-snug"
                   >
                     {article.title}
                   </h3>
@@ -326,113 +455,34 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
                   <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 leading-relaxed">
                     {article.excerpt}
                   </p>
-                </div>
 
-                <div className="pt-3 border-t border-[#D8CBB8]/60 dark:border-zinc-800 flex items-center justify-between text-xs">
-                  <AuthorBadge
-                    name={article.author?.name || authorName}
-                    size="sm"
-                    showAuthorLabel={true}
-                    prefix={isAr ? 'كاتب المقال هو:' : 'Author:'}
-                    role={article.author?.role}
-                  />
+                  <div className="pt-2 flex items-center justify-between text-xs">
+                    <AuthorBadge
+                      name={article.author?.name || authorName}
+                      size="sm"
+                      showAuthorLabel={true}
+                      prefix={isAr ? 'إشراف:' : 'Director:'}
+                      role={article.author?.role}
+                    />
 
-                  <div className="flex items-center gap-2 text-stone-500">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenShareModal(article);
-                      }}
-                      className="p-1.5 rounded-lg hover:text-zinc-900 dark:hover:text-white hover:bg-[#EADFD0] dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                      title={isAr ? 'مشاركة رابط المقال' : 'Share link'}
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="flex items-center gap-1 text-[11px]">
-                      <Eye className="w-3 h-3" />
-                      {article.views}
-                    </span>
+                    <div className="flex items-center gap-3 text-stone-500">
+                      <button
+                        onClick={() => onOpenShareModal(article)}
+                        className="px-2.5 py-1 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 text-zinc-900 dark:text-stone-200 font-bold text-xs flex items-center gap-1.5 hover:bg-[#DFD2BF] dark:hover:bg-zinc-700 transition-colors cursor-pointer border border-[#D8CBB8] dark:border-zinc-700"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'مشاركة الملف' : 'Share Dossier'}</span>
+                      </button>
+                      <span className="flex items-center gap-1 text-xs">
+                        <Eye className="w-3.5 h-3.5" />
+                        {article.views}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        /* List Mode */
-        <div className="space-y-4">
-          {paginatedArticles.map((article) => (
-            <article
-              key={article.id}
-              className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl p-4 sm:p-5 border border-[#D8CBB8] dark:border-zinc-800 shadow-sm hover:shadow-lg transition-all flex flex-col sm:flex-row gap-5 items-center group"
-            >
-              <div
-                onClick={() => onSelectArticle(article)}
-                className="w-full sm:w-52 h-40 rounded-2xl overflow-hidden shrink-0 cursor-pointer relative"
-              >
-                <img
-                  src={article.featuredImage}
-                  alt={article.title}
-                  loading="lazy"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (!target.src.includes('photo-1618221195710')) {
-                      target.src = 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80';
-                    }
-                  }}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <span className="absolute top-2 start-2 px-2 py-0.5 rounded-full bg-zinc-950/80 text-white text-[10px] font-bold">
-                  {article.category}
-                </span>
-              </div>
-
-              <div className="flex-1 space-y-2.5 w-full">
-                <div className="flex items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>{new Date(article.publishedAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}</span>
-                  <span>•</span>
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{article.readingTime} {isAr ? 'دقائق' : 'min'}</span>
-                </div>
-
-                <h3
-                  onClick={() => onSelectArticle(article)}
-                  className="font-bold text-base sm:text-lg text-zinc-900 dark:text-white group-hover:text-stone-700 dark:group-hover:text-amber-300 transition-colors cursor-pointer leading-snug"
-                >
-                  {article.title}
-                </h3>
-
-                <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 leading-relaxed">
-                  {article.excerpt}
-                </p>
-
-                <div className="pt-2 flex items-center justify-between text-xs">
-                  <AuthorBadge
-                    name={article.author?.name || authorName}
-                    size="sm"
-                    showAuthorLabel={true}
-                    prefix={isAr ? 'كاتب المقال هو:' : 'Author:'}
-                    role={article.author?.role}
-                  />
-
-                  <div className="flex items-center gap-3 text-stone-500">
-                    <button
-                      onClick={() => onOpenShareModal(article)}
-                      className="px-2.5 py-1 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 text-zinc-900 dark:text-stone-200 font-bold text-xs flex items-center gap-1.5 hover:bg-[#DFD2BF] dark:hover:bg-zinc-700 transition-colors cursor-pointer border border-[#D8CBB8] dark:border-zinc-700"
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'مشاركة المقال' : 'Share Article'}</span>
-                    </button>
-                    <span className="flex items-center gap-1 text-xs">
-                      <Eye className="w-3.5 h-3.5" />
-                      {article.views}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -475,12 +525,12 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
       {onNavigateHome && (
         <div className="p-6 rounded-3xl bg-[#EADFD0] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-800 text-center space-y-3">
           <h3 className="font-bold text-sm text-zinc-900 dark:text-white">
-            {isAr ? 'العودة إلى الصفحة الرئيسية وتصفح أحدث الأخبار والديكورات' : 'Return to Home Page'}
+            {isAr ? 'العودة إلى واجهة استوديو الرياض المعماري' : 'Return to Home Page'}
           </h3>
           <p className="text-xs text-stone-600 dark:text-stone-400 max-w-md mx-auto">
             {isAr
-              ? `يمكنك الرجوع في أي وقت للصفحة الرئيسية للوصول لكافة الخدمات واستشارات «${authorName}».`
-              : 'Return anytime to explore all featured guides and services.'}
+              ? `يمكنك الرجوع في أي وقت للواجهة الرئيسية للوصول لتخصصات التشطيب المتكامل واستشارات «${authorName}».`
+              : 'Return anytime to explore all finishing disciplines and studio services.'}
           </p>
           <button
             type="button"

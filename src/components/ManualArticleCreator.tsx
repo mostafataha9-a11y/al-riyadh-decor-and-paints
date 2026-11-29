@@ -23,8 +23,17 @@ import {
   Upload,
   ShieldCheck,
   ShieldAlert,
-  RefreshCw,
-  CheckCheck
+  CheckCheck,
+  Table,
+  CheckSquare,
+  AlertTriangle,
+  LayoutTemplate,
+  Compass,
+  Clock3,
+  Coins,
+  Layers,
+  Plus,
+  X
 } from 'lucide-react';
 import { Article, SiteSettings } from '../types/blog';
 import { CATEGORIES } from '../data/initialData';
@@ -38,15 +47,20 @@ import {
   checkClientImageDuplicates,
   getUniqueClientDecorReplacement,
 } from '../utils/clientImageCatalog';
-
-const MANUAL_CREATIVE_STYLES = [
-  { id: 'STORYTELLING_SITE', labelAr: 'سرد قصصي ومواقف موقع', labelEn: 'Field Storytelling', tone: 'سرد قصصي واقعي دافئ من قلب الموقع مع حوارات وتفاصيل ملموسة' },
-  { id: 'ARTISAN_INSIDER', labelAr: 'أسرار المعلم وخبرة الورشة', labelEn: 'Artisan Trade Secrets', tone: 'أسرار المعلم المحترف والصانع الخبير مع الأمانة الهندسية' },
-  { id: 'SENSORY_QUIET_LUXURY', labelAr: 'سيكولوجية الفخامة الهادئة', labelEn: 'Sensory Quiet Luxury', tone: 'سيكولوجية الفخامة الهادئة وملمس الأسطح وانعكاس الضوء 3000K' },
-  { id: 'MYTH_BUSTING_CONSULTANCY', labelAr: 'تفنيد الأوهام والأخطاء', labelEn: 'Myth-Busting', tone: 'ماستركلاس استشاري صريح يفند الخرافات الشائعة بأدلة معمارية' },
-  { id: 'REAL_COST_VALUATION', labelAr: 'حسابات التكلفة والجدوى', labelEn: 'Cost & Budget', tone: 'دراسة جدوى وتكلفة واقعية بالأرقام والأسعار الدقيقة لعام 2026' },
-  { id: 'ARTISTIC_ALCHEMY', labelAr: 'كيمياء الألوان 2026', labelEn: 'Color Alchemy', tone: 'كيمياء الألوان الفنية وتأثيرات الجير الصخري والرخام المضيء' },
-];
+import {
+  ATELIER_FORMATS,
+  ATELIER_FINISHING_PHASES,
+  ATELIER_SPACE_TYPES,
+  ATELIER_BUDGET_TIERS,
+  ATELIER_DURATIONS,
+  ATELIER_COMPLEXITIES,
+  AtelierFormatId,
+  AtelierSpec,
+  embedAtelierSpec,
+  stripAtelierSpec,
+  generateAtelierArticleId,
+  buildBlueprintStarterTemplate,
+} from '../utils/atelierBlueprint';
 
 interface ManualArticleCreatorProps {
   settings: SiteSettings;
@@ -65,15 +79,36 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
   const [title, setTitle] = useState('');
   const [excerpt, setExcerpt] = useState('');
   const [content, setContent] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[1] || 'دهانات الحوائط والألوان');
+  const [category, setCategory] = useState<string>(
+    ATELIER_FINISHING_PHASES[0]?.id || CATEGORIES[1] || 'التأسيس الهندسي والمحارة والعزل'
+  );
   const [newCatInput, setNewCatInput] = useState('');
   const [featuredImage, setFeaturedImage] = useState(
-    'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1200&q=80'
+    'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80'
   );
   const [tagsInput, setTagsInput] = useState('');
-  const [tagsList, setTagsList] = useState<string[]>(['دهانات حوائط', 'ديكورات داخلية', 'بديل خشب ورخام', 'الرياض للتشطيب والدهانات']);
+  const [tagsList, setTagsList] = useState<string[]>([
+    'التشطيب المتكامل',
+    'ملف المواصفات الهندسية',
+    'استوديو الرياض المعماري',
+    'ضبط الجودة والمقايسات',
+  ]);
   const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor');
   const [publishedPost, setPublishedPost] = useState<Article | null>(null);
+
+  // Architectural Blueprint Specification Metadata
+  const [selectedFormatId, setSelectedFormatId] = useState<AtelierFormatId>('ARCHITECTURAL_BLUEPRINT');
+  const [finishingPhase, setFinishingPhase] = useState<string>(ATELIER_FINISHING_PHASES[0].id);
+  const [spaceType, setSpaceType] = useState<string>(ATELIER_SPACE_TYPES[0]);
+  const [budgetTier, setBudgetTier] = useState<string>(ATELIER_BUDGET_TIERS[1]);
+  const [executionDuration, setExecutionDuration] = useState<string>(ATELIER_DURATIONS[2]);
+  const [complexityLevel, setComplexityLevel] = useState<'أساسي' | 'متوسط' | 'هندسي دقيق'>('متوسط');
+  const [materialsInput, setMaterialsInput] = useState('');
+  const [recommendedMaterials, setRecommendedMaterials] = useState<string[]>([
+    'مونة إسمنتية معتمدة',
+    'عازل بوليمري',
+    'شبك فايبر للزوايا',
+  ]);
 
   // Zero-Duplicate Image State
   const [imageDuplicateStatus, setImageDuplicateStatus] = useState<{
@@ -162,7 +197,69 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
   const [formError, setFormError] = useState('');
   const [isAiRewriting, setIsAiRewriting] = useState(false);
   const [aiSuccessMsg, setAiSuccessMsg] = useState('');
-  const [selectedCreativeStyle, setSelectedCreativeStyle] = useState('STORYTELLING_SITE');
+
+  const selectedFormatObj = ATELIER_FORMATS.find((f) => f.id === selectedFormatId) || ATELIER_FORMATS[0];
+
+  const currentSpec: AtelierSpec = {
+    systemVersion: 'v2-atelier',
+    formatId: selectedFormatId,
+    formatLabel: selectedFormatObj.titleAr,
+    phase: finishingPhase,
+    spaceType,
+    budgetTier,
+    duration: executionDuration,
+    complexity: complexityLevel,
+    materials: recommendedMaterials,
+  };
+
+  const handleAddMaterial = () => {
+    const clean = materialsInput.trim();
+    if (!clean || recommendedMaterials.includes(clean)) {
+      setMaterialsInput('');
+      return;
+    }
+    setRecommendedMaterials((prev) => [...prev, clean]);
+    setMaterialsInput('');
+  };
+
+  const handleRemoveMaterial = (mat: string) => {
+    setRecommendedMaterials((prev) => prev.filter((m) => m !== mat));
+  };
+
+  const handleInsertBlueprintTemplate = () => {
+    const template = buildBlueprintStarterTemplate({
+      title: title.trim() || (isAr ? 'مواصفات تنفيذ بند التشطيب المعماري' : 'Architectural Finishing Spec'),
+      phase: finishingPhase,
+      spaceType,
+      budgetTier,
+      duration: executionDuration,
+      materials: recommendedMaterials,
+    });
+    setContent((prev) => (prev.trim() ? `${prev.trim()}\n\n${template}` : template));
+    setAiSuccessMsg(
+      isAr
+        ? 'تم إدراج قالب «ملف المواصفات المعمارية ذي 7 أقسام» (جدول مقارنة + تنبيه هندسي + قائمة استلام) داخل المحرر!'
+        : 'Inserted 7-section Architectural Blueprint template!'
+    );
+  };
+
+  const handleInsertComparisonTable = () => {
+    insertFormatting(
+      '\n| المواصفة أو البديل | التكلفة التقديرية للمتر | العمر الافتراضي والمزايا |\n| --- | --- | --- |\n| الفئة القياسية المعتمدة | يتم التحديد بالمقايسة | مناسبة للاستخدام اليومي |\n| الفئة الهندسية الفاخرة | حسب الكود المعتمد | مقاومة أعلى للرطوبة والاحتكاك |\n'
+    );
+  };
+
+  const handleInsertChecklistBlock = () => {
+    insertFormatting(
+      '\n- [ ] التأكد من استواء السطح وميزان الليزر قبل التسليم\n- [ ] مراجعة خلو الفواصل والزوايا من أي شروخ أو عيوب\n- [ ] مطابقة الأكواد والخامات الموردة مع بطاقة المواصفات\n'
+    );
+  };
+
+  const handleInsertEngineeringCallout = () => {
+    insertFormatting(
+      '\n> ⚠️ **تنبيه هندسي حرج:** لا تنتقل للمرحلة التالية قبل إتمام اختبار الجودة وجفاف الطبقة الأساسية بالكامل.\n'
+    );
+  };
 
   // Insert a genuine non-duplicate decor image into the markdown editor
   const handleInsertDecorImage = async () => {
@@ -283,7 +380,7 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
 
   const handleAiRewrite = async () => {
     if (!title.trim() && !content.trim()) {
-      setFormError(isAr ? 'يرجى كتابة عنوان المقال أو جزء من مسودته لتتم إعادة صياغتها بالسيو.' : 'Please enter a title or draft text to rewrite.');
+      setFormError(isAr ? 'يرجى كتابة عنوان الملف أو جزء من مسودته لتتم إعادة صياغته وفق نسق المواصفات المعمارية.' : 'Please enter a title or draft text to rewrite.');
       return;
     }
 
@@ -291,7 +388,7 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
     setIsAiRewriting(true);
     setAiSuccessMsg('');
 
-    const styleObj = MANUAL_CREATIVE_STYLES.find((s) => s.id === selectedCreativeStyle) || MANUAL_CREATIVE_STYLES[0];
+    const formatObj = ATELIER_FORMATS.find((f) => f.id === selectedFormatId) || ATELIER_FORMATS[0];
     const currentActualWords = countActualWords(content);
 
     try {
@@ -299,30 +396,36 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
         images: [
           {
             url: featuredImage,
-            caption: title || (isAr ? 'تصميم ديكور معاصر — الرياض للتشطيب الداخلي والدهانات' : 'Modern interior decor figure'),
+            caption: title || (isAr ? 'تصميم وتشطيب معماري — استوديو الرياض للتشطيب المتكامل' : 'Architectural interior finishing'),
           },
         ],
         topic: title.trim(),
         draftTitle: title.trim(),
-        draftContent: content.trim(),
-        creativeStyle: styleObj.id,
-        tone: styleObj.tone,
+        draftContent: stripAtelierSpec(content).trim(),
+        creativeStyle: formatObj.id,
+        tone: formatObj.instruction,
         targetWordCount: Math.max(1250, currentActualWords + 350),
         language: settings.language,
         businessLocation: (settings as any)?.businessLocation || null,
         authorName: settings?.authorName || 'استاذ : سيد عوض',
+        finishingPhase,
+        spaceType,
+        budgetTier,
+        executionDuration,
+        complexityLevel,
+        recommendedMaterials,
       });
 
       if (data.title) setTitle(data.title);
-      if (data.content) setContent(data.content);
+      if (data.content) setContent(stripAtelierSpec(data.content));
       if (data.excerpt) setExcerpt(data.excerpt);
       if (data.tags && Array.isArray(data.tags)) setTagsList(data.tags);
       if (data.category) setCategory(data.category);
 
       setAiSuccessMsg(
         isAr
-          ? `تمت إعادة صياغة مسودتك بأسلوب «${styleObj.labelAr}» البشري الإبداعي (${data.actualWordCount || countActualWords(data.content || '')} كلمة) وتهيئتها للسيو وأدسنس! يمكنك المراجعة أو النشر فوراً.`
-          : 'Article rewritten and optimized for Google SEO in a warm creative human tone!'
+          ? `تمت صياغة ملف المواصفات بنسق «${formatObj.titleAr}» (${data.actualWordCount || countActualWords(data.content || '')} كلمة) مع جداول المقارنة وقوائم الاستلام الهندسي!`
+          : 'Blueprint rewritten and structured for Architectural Studio publishing!'
       );
     } catch (e: unknown) {
       console.error(e);
@@ -334,10 +437,11 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
     }
   };
 
-  // Auto-enrich manual article to guarantee 1050+ actual words and creative structure
+  // Auto-enrich manual blueprint to guarantee 1050+ actual words and structured format
   const handleAutoEnrich = () => {
-    const rawTitle = title.trim() || (isAr ? 'أسرار دهانات الحوائط والديكورات العصرية وأحدث تشطيبات بديل الرخام' : 'Modern Interior Decor & Paints Guide');
-    const enrichedContent = enrichManualContent(content, rawTitle, 1120);
+    const rawTitle = title.trim() || (isAr ? `${finishingPhase} — دليل المواصفات والتنفيذ الميداني (${spaceType})` : 'Architectural Interior Finishing Dossier');
+    const cleanBase = stripAtelierSpec(content);
+    const enrichedContent = enrichManualContent(cleanBase, rawTitle, 1120);
     const enrichedWords = countActualWords(enrichedContent);
 
     setContent(enrichedContent);
@@ -348,8 +452,8 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
     }
     setAiSuccessMsg(
       isAr
-        ? `تم إثراء وتوسيع المقال بأسلوب بشري إبداعي ليصل إلى ${enrichedWords} كلمة فعلية مع عناوين H2/H3 وتوصيات استاذ : سيد عوض ليتوافق 100% مع معايير AdSense!`
-        : `Article enriched cleanly to ${enrichedWords} actual words with structured headings and expert insights!`
+        ? `تم إثراء ملف المواصفات ليصل إلى ${enrichedWords} كلمة فعلية مع التوصيات الهندسية لـ ${settings.authorName || 'استاذ : سيد عوض'}!`
+        : `Blueprint enriched cleanly to ${enrichedWords} actual words!`
     );
     setFormError('');
   };
@@ -389,33 +493,38 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
     }
 
     if (status === 'published' && currentWords < 1020) {
-      finalContent = enrichManualContent(finalContent, trimmedTitle, 1080);
+      finalContent = enrichManualContent(stripAtelierSpec(finalContent), trimmedTitle, 1080);
       setContent(finalContent);
       setAiSuccessMsg(
         isAr
-          ? `تم استكمال وإثراء المقال إبداعياً ليبلغ ${countActualWords(finalContent)} كلمة فعلية متوافقة مع AdSense وجاري نشره الآن!`
-          : `Auto-enriched to ${countActualWords(finalContent)} actual words for AdSense and publishing now!`
+          ? `تم استكمال وإثراء ملف المواصفات ليبلغ ${countActualWords(finalContent)} كلمة فعلية متوافقة مع معايير الاستوديو وجاري نشره الآن!`
+          : `Auto-enriched to ${countActualWords(finalContent)} actual words and publishing now!`
       );
     }
+
+    const contentWithSpec = embedAtelierSpec(finalContent, {
+      ...currentSpec,
+      phase: newCatInput.trim() || finishingPhase,
+    });
 
     setIsPublishing(true);
 
     const finalCategory = newCatInput.trim() ? newCatInput.trim() : category;
-    const finalWords = countActualWords(finalContent);
+    const finalWords = countActualWords(contentWithSpec);
     const finalReadingTime = Math.max(1, Math.ceil(finalWords / 200));
-    const cleanAutoExcerpt = finalContent.replace(/!\[.*?\]\(.*?\)/g, '').replace(/[#*>_-]/g, '').trim().slice(0, 160) + '...';
+    const cleanAutoExcerpt = stripAtelierSpec(finalContent).replace(/!\[.*?\]\(.*?\)/g, '').replace(/[#*>_-]/g, '').trim().slice(0, 160) + '...';
 
     const newArticle: Article = {
-      id: 'manual-post-' + Date.now(),
+      id: generateAtelierArticleId('manual'),
       title: trimmedTitle,
       slug: sanitizeArticleSlug(trimmedTitle),
       excerpt: excerpt.trim() || cleanAutoExcerpt,
-      content: finalContent,
+      content: contentWithSpec,
       featuredImage: featuredImage.trim(),
       author: {
         name: settings.authorName || 'استاذ : سيد عوض',
         avatar: settings.authorAvatar || '',
-        role: isAr ? 'صاحب الموقع واستشاري الديكور والتشطيبات' : 'Decor & Paints Consultant',
+        role: isAr ? 'المدير الفني ومستشار التشطيب المعماري المتكامل' : 'Lead Architectural Finishing Consultant',
       },
       category: finalCategory,
       tags: tagsList,
@@ -438,7 +547,7 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
       });
     } catch (err: any) {
       console.error('Failed to publish manual article:', err);
-      setFormError(err.message || (isAr ? 'فشل حفظ ونشر المقال في قاعدة البيانات.' : 'Failed to publish article.'));
+      setFormError(err.message || (isAr ? 'فشل حفظ ونشر ملف المواصفات في قاعدة البيانات.' : 'Failed to publish spec dossier.'));
     } finally {
       setIsPublishing(false);
     }
@@ -449,17 +558,17 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
       {/* Header */}
       <div className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl p-6 sm:p-8 border border-[#D8CBB8] dark:border-zinc-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EADFD0] dark:bg-zinc-800 text-zinc-900 dark:text-amber-300 text-xs font-semibold mb-2 border border-[#D8CBB8] dark:border-zinc-700">
-            <Edit3 className="w-3.5 h-3.5" />
-            <span>{isAr ? 'محرر المقالات اليدوي الكلاسيكي' : 'Classic Manual Article Editor'}</span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 text-amber-300 text-xs font-bold mb-2 border border-zinc-700">
+            <LayoutTemplate className="w-3.5 h-3.5" />
+            <span>{isAr ? 'منشئ ملفات المواصفات المعمارية اليدوي v2' : 'Modular Blueprint Builder v2'}</span>
           </div>
           <h1 className="text-2xl font-black text-zinc-900 dark:text-white">
-            {isAr ? 'إنشاء ونشر مقال يدوي بنفسك' : 'Write & Publish Manual Article'}
+            {isAr ? 'بناء ونشر ملف مواصفات معمارية يدوياً' : 'Build & Publish Architectural Spec Dossier'}
           </h1>
           <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">
             {isAr
-              ? 'محرر كامل للتدوين اليدوي بصيغة ووردبريس مع أدوات التنسيق، وتخصيص الصورة البارزة والتصنيفات.'
-              : 'Full WordPress style publication editor with typography toolbar, categories, and tags.'}
+              ? 'نظام هندسي لبناء أدلة التشطيب المتكامل مع بطاقة المواصفات، جداول المقارنة، وقوائم الاستلام الميداني.'
+              : 'Structured dossier builder with technical spec sheets, cost comparison matrices, and handover checklists.'}
           </p>
         </div>
 
@@ -474,7 +583,7 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
                 : 'text-stone-700 dark:text-stone-400 hover:text-zinc-900 dark:hover:text-white'
             }`}
           >
-            {isAr ? 'المحرر والكتابة' : 'Editor'}
+            {isAr ? 'المحرر وبناء الوحدات' : 'Blueprint Editor'}
           </button>
           <button
             type="button"
@@ -486,7 +595,7 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>{isAr ? 'معاينة حية للمقال' : 'Live Preview'}</span>
+            <span>{isAr ? 'معاينة ملف المواصفات' : 'Spec Preview'}</span>
           </button>
         </div>
       </div>
@@ -604,6 +713,40 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
 
               {/* Toolbar */}
               <div className="border border-[#D8CBB8] dark:border-zinc-700 rounded-xl overflow-hidden">
+                <div className="flex flex-wrap items-center gap-1.5 p-2 bg-zinc-900 text-stone-200 border-b border-zinc-700 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={handleInsertBlueprintTemplate}
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <LayoutTemplate className="w-3.5 h-3.5" />
+                    <span>{isAr ? '+ إدراج قالب المواصفات (7 أقسام)' : '+ 7-Section Blueprint'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleInsertComparisonTable}
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-stone-200 border border-zinc-700 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Table className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{isAr ? '+ مصفوفة مقارنة وتكلفة' : '+ Comparison Matrix'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleInsertChecklistBlock}
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-stone-200 border border-zinc-700 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{isAr ? '+ قائمة استلام هندسي' : '+ Handover Checklist'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleInsertEngineeringCallout}
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-stone-200 border border-zinc-700 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                    <span>{isAr ? '+ تنبيه هندسي' : '+ Alert Callout'}</span>
+                  </button>
+                </div>
                 <div className="flex flex-wrap items-center gap-1 p-2 bg-[#EADFD0] dark:bg-zinc-800/80 border-b border-[#D8CBB8] dark:border-zinc-700 text-zinc-800 dark:text-stone-300 text-xs">
                   <button
                     type="button"
@@ -676,7 +819,7 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
                     type="button"
                     onClick={handleInsertDecorImage}
                     className="p-1.5 rounded hover:bg-[#DFD2BF] dark:hover:bg-zinc-700 flex items-center gap-1 text-xs cursor-pointer"
-                    title={isAr ? 'إدراج صورة ديكور فريدة مع شرح' : 'Insert unique decor image with caption'}
+                    title={isAr ? 'إدراج صورة معمارية فريدة مع شرح' : 'Insert unique architectural image with caption'}
                   >
                     <ImageIcon className="w-4 h-4 text-zinc-800 dark:text-amber-300" />
                     <span>{isAr ? 'إدراج صورة' : 'Image'}</span>
@@ -740,20 +883,20 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
               </h3>
 
               <div className="space-y-2">
-                {/* Creative Human Writing Angle Selector for AI Rewrite */}
+                {/* Atelier Blueprint Format Selector for AI Rewrite */}
                 <div className="p-3 rounded-xl bg-[#EADFD0] dark:bg-zinc-800/70 border border-[#D8CBB8] dark:border-zinc-700 space-y-2">
                   <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{isAr ? 'نبرة وأسلوب الصياغة البشرية الإبداعية:' : 'Creative Human Rewrite Angle:'}</span>
+                    <span>{isAr ? 'نسق ملف المواصفات (Atelier Format):' : 'Atelier Blueprint Format:'}</span>
                   </label>
                   <select
-                    value={selectedCreativeStyle}
-                    onChange={(e) => setSelectedCreativeStyle(e.target.value)}
+                    value={selectedFormatId}
+                    onChange={(e) => setSelectedFormatId(e.target.value as AtelierFormatId)}
                     className="w-full text-xs p-2 rounded-lg bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
                   >
-                    {MANUAL_CREATIVE_STYLES.map((st) => (
+                    {ATELIER_FORMATS.map((st) => (
                       <option key={st.id} value={st.id}>
-                        {isAr ? st.labelAr : st.labelEn}
+                        {isAr ? st.titleAr : st.titleEn}
                       </option>
                     ))}
                   </select>
@@ -896,36 +1039,156 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
               </div>
             </div>
 
-            {/* Category */}
+            {/* Architectural Spec Sheet Metadata */}
             <div className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl p-5 border border-[#D8CBB8] dark:border-zinc-800 shadow-xs space-y-3">
               <h3 className="font-bold text-sm text-zinc-900 dark:text-white border-b border-[#D8CBB8] dark:border-zinc-800 pb-2 flex items-center gap-2">
-                <Folder className="w-4 h-4 text-amber-500" />
-                {isAr ? 'تصنيف المقال' : 'Category'}
+                <Compass className="w-4 h-4 text-amber-500" />
+                {isAr ? 'بطاقة المواصفات الهندسية للبند' : 'Blueprint Technical Specs'}
               </h3>
 
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full text-xs p-2.5 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
-              >
-                {CATEGORIES.slice(1).map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-2.5 text-xs">
+                <div>
+                  <label className="text-[11px] font-bold text-stone-600 dark:text-stone-400 block mb-1">
+                    {isAr ? 'مرحلة التشطيب / التصنيف:' : 'Finishing Phase / Category:'}
+                  </label>
+                  <select
+                    value={finishingPhase}
+                    onChange={(e) => {
+                      setFinishingPhase(e.target.value);
+                      setCategory(e.target.value);
+                    }}
+                    className="w-full p-2.5 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_FINISHING_PHASES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {isAr ? p.labelAr : p.id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="space-y-1 pt-1">
-                <span className="text-[11px] text-stone-500">
-                  {isAr ? 'أو اكتب تصنيفاً جديداً مخصصاً:' : 'Or custom category:'}
-                </span>
-                <input
-                  type="text"
-                  value={newCatInput}
-                  onChange={(e) => setNewCatInput(e.target.value)}
-                  placeholder={isAr ? 'اسم تصنيف جديد...' : 'New category name...'}
-                  className="w-full text-xs p-2 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
-                />
+                <div>
+                  <label className="text-[11px] font-bold text-stone-600 dark:text-stone-400 block mb-1">
+                    {isAr ? 'نوع الفراغ / المشروع:' : 'Space Type:'}
+                  </label>
+                  <select
+                    value={spaceType}
+                    onChange={(e) => setSpaceType(e.target.value)}
+                    className="w-full p-2.5 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_SPACE_TYPES.map((sp) => (
+                      <option key={sp} value={sp}>{sp}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] font-bold text-stone-600 dark:text-stone-400 flex items-center gap-1 mb-1">
+                      <Coins className="w-3 h-3 text-amber-500" />
+                      <span>{isAr ? 'المستوى:' : 'Tier:'}</span>
+                    </label>
+                    <select
+                      value={budgetTier}
+                      onChange={(e) => setBudgetTier(e.target.value)}
+                      className="w-full p-2 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                    >
+                      {ATELIER_BUDGET_TIERS.map((bt) => (
+                        <option key={bt} value={bt}>{bt}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-stone-600 dark:text-stone-400 flex items-center gap-1 mb-1">
+                      <Clock3 className="w-3 h-3 text-amber-500" />
+                      <span>{isAr ? 'المدة:' : 'Duration:'}</span>
+                    </label>
+                    <select
+                      value={executionDuration}
+                      onChange={(e) => setExecutionDuration(e.target.value)}
+                      className="w-full p-2 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                    >
+                      {ATELIER_DURATIONS.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-stone-600 dark:text-stone-400 flex items-center gap-1 mb-1">
+                    <Layers className="w-3 h-3 text-amber-500" />
+                    <span>{isAr ? 'درجة التعقيد التنفيذي:' : 'Complexity:'}</span>
+                  </label>
+                  <select
+                    value={complexityLevel}
+                    onChange={(e) => setComplexityLevel(e.target.value as 'أساسي' | 'متوسط' | 'هندسي دقيق')}
+                    className="w-full p-2 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_COMPLEXITIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                  <label className="text-[11px] font-bold text-stone-600 dark:text-stone-400 block">
+                    {isAr ? 'الخامات والأنظمة المعتمدة:' : 'Recommended Materials:'}
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={materialsInput}
+                      onChange={(e) => setMaterialsInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddMaterial();
+                        }
+                      }}
+                      placeholder={isAr ? 'أضف خامة أو كوداً...' : 'Add material...'}
+                      className="flex-1 p-2 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddMaterial}
+                      className="px-2.5 rounded-lg bg-zinc-900 text-amber-300 font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {recommendedMaterials.map((mat) => (
+                      <span
+                        key={mat}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-[11px] text-zinc-800 dark:text-stone-200"
+                      >
+                        <span>{mat}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMaterial(mat)}
+                          className="text-stone-500 hover:text-rose-500 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1 pt-2 border-t border-[#D8CBB8]/60 dark:border-zinc-800">
+                  <span className="text-[11px] text-stone-500">
+                    {isAr ? 'أو اكتب تصنيفاً مخصصاً:' : 'Or custom category:'}
+                  </span>
+                  <input
+                    type="text"
+                    value={newCatInput}
+                    onChange={(e) => setNewCatInput(e.target.value)}
+                    placeholder={isAr ? 'اسم تصنيف مخصص...' : 'Custom category name...'}
+                    className="w-full text-xs p-2 rounded-lg bg-[#EADFD0] dark:bg-zinc-800 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
@@ -991,19 +1254,43 @@ export const ManualArticleCreator: React.FC<ManualArticleCreatorProps> = ({
           </div>
 
           <div className="space-y-3">
-            <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-black via-zinc-700 to-black text-white text-xs font-bold">
-              {newCatInput || category}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-black via-zinc-700 to-black text-white text-xs font-bold">
+                {newCatInput || category}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-300 text-xs font-bold">
+                {spaceType} • {budgetTier} • {executionDuration}
+              </span>
+            </div>
             <h1 className="text-2xl sm:text-4xl font-black text-zinc-900 dark:text-white leading-tight">
-              {title || (isAr ? 'عنوان المقال التجريبي' : 'Sample Article Title')}
+              {title || (isAr ? 'عنوان ملف المواصفات المعمارية' : 'Sample Blueprint Title')}
             </h1>
             <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed italic border-s-4 border-zinc-700 ps-4">
-              {excerpt || (isAr ? 'مقتطف المقال التوضيحي...' : 'Article excerpt summary...')}
+              {excerpt || (isAr ? 'ملخص البند والمواصفات الفنية...' : 'Blueprint excerpt summary...')}
             </p>
           </div>
 
+          <div className="p-4 rounded-2xl bg-[#EADFD0] dark:bg-zinc-800/70 border border-[#D8CBB8] dark:border-zinc-700 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <span className="text-stone-500 block">{isAr ? 'المرحلة:' : 'Phase:'}</span>
+              <strong className="text-zinc-900 dark:text-white">{finishingPhase}</strong>
+            </div>
+            <div>
+              <span className="text-stone-500 block">{isAr ? 'نوع الفراغ:' : 'Space:'}</span>
+              <strong className="text-zinc-900 dark:text-white">{spaceType}</strong>
+            </div>
+            <div>
+              <span className="text-stone-500 block">{isAr ? 'الميزانية:' : 'Budget:'}</span>
+              <strong className="text-zinc-900 dark:text-white">{budgetTier}</strong>
+            </div>
+            <div>
+              <span className="text-stone-500 block">{isAr ? 'التعقيد / المدة:' : 'Complexity:'}</span>
+              <strong className="text-zinc-900 dark:text-white">{complexityLevel} • {executionDuration}</strong>
+            </div>
+          </div>
+
           <div className="prose dark:prose-invert max-w-none text-sm sm:text-base leading-relaxed space-y-4 whitespace-pre-wrap">
-            {content || (isAr ? 'محتوى المقال سيظهر هنا بالتفصيل...' : 'Article body will appear here...')}
+            {stripAtelierSpec(content) || (isAr ? 'محتوى ملف المواصفات سيظهر هنا بالتفصيل...' : 'Blueprint body will appear here...')}
           </div>
         </div>
       )}

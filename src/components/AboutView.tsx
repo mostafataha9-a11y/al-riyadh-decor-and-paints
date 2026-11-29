@@ -46,25 +46,25 @@ export const AboutView: React.FC<AboutViewProps> = ({
         <div className="relative z-10 max-w-3xl space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-800/80 border border-zinc-600/50 text-stone-200 text-xs font-semibold backdrop-blur-md">
             <Sparkles className="w-4 h-4 text-amber-400" />
-            <span>{isAr ? 'عن موقع الرياض للتشطيب الداخلي والدهانات' : 'About Al-Riyadh Decor & Paints'}</span>
+            <span>{isAr ? 'عن استوديو الرياض المعماري للتشطيب المتكامل' : 'About Al-Riyadh Architectural Studio'}</span>
           </div>
 
           <h1 className="text-2xl sm:text-5xl font-black tracking-tight leading-tight">
             {isAr ? (
               <>
-                المنصة الرائدة في <span className="text-transparent bg-clip-text bg-gradient-to-r from-stone-100 via-zinc-300 to-amber-300">عالم التشطيب الداخلي وأعمال الدهانات</span>
+                النظام الهندسي المتكامل في <span className="text-transparent bg-clip-text bg-gradient-to-r from-stone-100 via-zinc-300 to-amber-300">إدارة ومواصفات التشطيب الداخلي</span>
               </>
             ) : (
               <>
-                The Premier Hub for <span className="text-transparent bg-clip-text bg-gradient-to-r from-stone-100 via-zinc-300 to-amber-300">Modern Interior Finishes & Paints</span>
+                The Integrated Hub for <span className="text-transparent bg-clip-text bg-gradient-to-r from-stone-100 via-zinc-300 to-amber-300">Architectural Interior Finishing</span>
               </>
             )}
           </h1>
 
           <p className="text-stone-300 text-sm sm:text-base leading-relaxed">
             {isAr
-              ? `تأسس موقع «الرياض للتشطيب الداخلي والدهانات» (Al-Riyadh Decor & Paints) بإشراف وإدارة «${authorName}» ليكون المرجع العربي الأول في أحدث صيحات دهانات الجدران، وتطبيقات بديل الخشب وبديل الرخام، والأسقف المعلقة، مع تقديم استشارات فنية وهندسية متكاملة.`
-              : `Al-Riyadh Decor & Paints was founded under the leadership of finishes expert ${authorName} to provide industry-leading guidance on architectural paints, wood/marble alternatives, and suspended ceilings.`}
+              ? `تأسس «استوديو الرياض المعماري» بإشراف المدير الفني «${authorName}» ليكون منصة مواصفات هندسية وإدارة تشطيب داخلي متكامل؛ تبدأ من التأسيس وأعمال المحارة والعزل بالليزر، مروراً بالأسقف المعلقة والإضاءة المعمارية والتكسيات والأرضيات الفاخرة، وصولاً لأنظمة الدهانات المتطورة وقوائم الاستلام الهندسي.`
+              : `Al-Riyadh Architectural Studio, led by Technical Director ${authorName}, is a full-scope interior finishing specification system covering MEP base works, ceilings, lighting, cladding, flooring, coatings, and QA handover.`}
           </p>
 
           <div className="flex flex-wrap gap-3 pt-2">
@@ -81,14 +81,14 @@ export const AboutView: React.FC<AboutViewProps> = ({
               className="px-6 py-3 rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-white font-bold text-sm border border-zinc-600/60 backdrop-blur-sm transition-all flex items-center gap-2 cursor-pointer"
             >
               <BookOpen className="w-4 h-4" />
-              <span>{isAr ? 'تصفح المقالات والأخبار' : 'Browse Articles & News'}</span>
+              <span>{isAr ? 'مكتبة ملفات المواصفات' : 'Browse Spec Library'}</span>
             </button>
 
             <button
               onClick={() => onNavigate('contact')}
               className="px-6 py-3 rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-white font-bold text-sm border border-zinc-600/60 backdrop-blur-sm transition-all flex items-center gap-2 cursor-pointer"
             >
-              <span>{isAr ? 'تواصل معنا' : 'Contact Us'}</span>
+              <span>{isAr ? 'طلب معاينة ومقايسة' : 'Contact Studio'}</span>
             </button>
           </div>
         </div>
@@ -103,7 +103,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
             <AuthorBadge
               name={authorName}
               size="xl"
-              role={isAr ? 'صاحب ومدير الموقع' : 'Founder & Editorial Lead'}
+              role={isAr ? 'المدير الفني ومستشار التشطيب المتكامل' : 'Technical Director'}
               showRole={false}
               className="justify-center"
             />
@@ -113,22 +113,22 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 <ShieldCheck className="w-4 h-4 text-zinc-800 dark:text-amber-400" />
               </h3>
               <p className="text-xs text-stone-700 dark:text-amber-300 font-bold mt-0.5">
-                {isAr ? 'صاحب الموقع والمدير الفني العام' : 'Site Owner & Creative Director'}
+                {isAr ? 'المدير الفني ومستشار التشطيب المعماري المتكامل' : 'Technical Director & Integrated Finishing Consultant'}
               </p>
             </div>
           </div>
 
           <div className="space-y-4 text-center md:text-start flex-1">
             <span className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-amber-300">
-              {isAr ? 'رسالة مؤسس المنصة' : 'Message from the Founder'}
+              {isAr ? 'رسالة المدير الفني للاستوديو' : 'Message from the Technical Director'}
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white">
-              {isAr ? '«الإتقان في التشطيب هو سر الجمال الذي يدوم لسنوات»' : '"Craftsmanship in finishes is beauty built to endure"'}
+              {isAr ? '«التشطيب المعماري الصحيح يبدأ من دقة التأسيس وينتهي بقائمة استلام هندسية»' : '"True craftsmanship starts in the base structure and ends in certified QA handover"'}
             </h2>
             <p className="text-stone-700 dark:text-stone-300 text-sm sm:text-base leading-relaxed">
               {isAr
-                ? `يقود «${authorName}» رؤية موقع الرياض لتقديم مقالات وإرشادات عملية دقيقة تخدم أصحاب المنازل والمصممين والمقاولين. نحرص على تقديم محتوى أصيل مدعوم بدراسات حالة حقيقية في أعمال الدهانات والتشطيبات الداخلية الحديثة.`
-                : `${authorName} leads Al-Riyadh Decor & Paints with a focus on delivering high-grade architectural finishing guides and real-world case studies.`}
+                ? `يقود «${authorName}» منظومة استوديو الرياض المعماري لتوحيد مواصفات التنفيذ وحصر الكميات عبر جميع مراحل التشطيب الداخلي: من الليزر والمحارة والعزل، إلى الجبس بورد والإضاءة والأرضيات والتكسيات والدهانات، لخدمة أصحاب المشاريع والمهندسين.`
+                : `${authorName} leads Al-Riyadh Architectural Studio to standardize BOQ specs and quality inspection protocols across all interior finishing trades.`}
             </p>
           </div>
         </div>
@@ -138,10 +138,10 @@ export const AboutView: React.FC<AboutViewProps> = ({
       <section className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white">
-            {isAr ? 'ركائز وقيم موقع الرياض' : 'Our Core Pillars'}
+            {isAr ? 'ركائز استوديو الرياض المعماري' : 'Our Studio Pillars'}
           </h2>
           <p className="text-stone-600 dark:text-stone-400 text-sm">
-            {isAr ? 'المعايير التي نبني عليها كل مقال ودليل وتجربة في موقعنا' : 'The principles behind every publication'}
+            {isAr ? 'المعايير الهندسية التي يُبنى عليها كل ملف مواصفات ودراسة تنفيذية' : 'The engineering principles behind every specification dossier'}
           </p>
         </div>
 
@@ -151,12 +151,12 @@ export const AboutView: React.FC<AboutViewProps> = ({
               <Palette className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-base text-zinc-900 dark:text-white">
-              {isAr ? 'الجودة البصرية والاحترافية' : 'Visual Craftsmanship'}
+              {isAr ? 'تكامل التخصصات الستة' : 'Six-Trade Coordination'}
             </h3>
             <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-400 leading-relaxed">
               {isAr
-                ? 'نؤمن بأن كل مقال يجب أن يكون تحفة تصميمية بحد ذاته، منسق بعناية ومدعوم بصور عالية الدقة وتوزيع ألوان متناسق.'
-                : 'Every article is crafted as a visual piece supported by high-res curation and typographic balance.'}
+                ? 'ربط التأسيس والمحارة مع الأسقف والإضاءة والأرضيات والتكسيات والدهانات في جدول زمني ومواصفات موحدة تمنع التكسير والهدر.'
+                : 'Coordinating MEP, plastering, ceilings, flooring, cladding, and coatings in a single unified workflow.'}
             </p>
           </div>
 
@@ -165,12 +165,12 @@ export const AboutView: React.FC<AboutViewProps> = ({
               <Cpu className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-base text-zinc-900 dark:text-white">
-              {isAr ? 'الذكاء الاصطناعي المسؤول' : 'Responsible AI Innovation'}
+              {isAr ? 'الاستوديو الذكي للمواصفات' : 'Intelligent Spec Studio'}
             </h3>
             <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-400 leading-relaxed">
               {isAr
-                ? 'توظيف أحدث نماذج Gemini AI لمساعدة صناع المحتوى في صياغة مقالات ذكية من الصور وتحليل الكلمات المفتاحية وأتمتة النشر.'
-                : 'Harnessing state-of-the-art Gemini models to organize smart articles from imagery and keywords responsibly.'}
+                ? 'توظيف أحدث قدرات الذكاء الاصطناعي لصياغة ملفات المواصفات (Atelier Blueprint v2) ومصفوفات مقارنة الخامات وحصر الكميات بدقة.'
+                : 'Using AI engineering templates to synthesize comparison tables, BOQ breakdowns, and inspection lists.'}
             </p>
           </div>
 
@@ -179,34 +179,34 @@ export const AboutView: React.FC<AboutViewProps> = ({
               <HeartHandshake className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-base text-zinc-900 dark:text-white">
-              {isAr ? 'مجتمع تفاعلي مفتوح' : 'Active Community'}
+              {isAr ? 'ضوابط الاستلام والشفافية' : 'Certified Handover QA'}
             </h3>
             <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-400 leading-relaxed">
               {isAr
-                ? 'إتاحة قنوات النقاش التفاعلية والتعليقات والمشاركة المباشرة عبر مختلف شبكات التواصل الاجتماعي.'
-                : 'Engaging discussion channels, reader comments, and verified direct social link distribution.'}
+                ? 'إرفاق قوائم فحص استلام عملية قابلة للتحقق بالميزان الليزري والقدة الألومنيوم قبل تسليم كل مرحلة.'
+                : 'Delivering actionable QA checklists verified with laser levels and moisture meters before handover.'}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Blog Key Metrics */}
+      {/* Studio Key Metrics */}
       <section className="p-5 sm:p-8 rounded-3xl bg-[#EADFD0] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-800">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
           <div>
             <div className="text-2xl sm:text-4xl font-black text-zinc-900 dark:text-amber-300">
-              {articlesCount}+
+              {articlesCount}
             </div>
             <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-400 mt-1 font-semibold">
-              {isAr ? 'مقالات منشورة' : 'Published Articles'}
+              {isAr ? 'ملفات مواصفات منشورة' : 'Published Spec Dossiers'}
             </p>
           </div>
           <div>
             <div className="text-2xl sm:text-4xl font-black text-zinc-800 dark:text-stone-200">
-              24h
+              6
             </div>
             <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-400 mt-1 font-semibold">
-              {isAr ? 'نشر دوري آلي' : 'Autonomous Cycle'}
+              {isAr ? 'تخصصات تشطيب متكاملة' : 'Finishing Disciplines'}
             </p>
           </div>
           <div>
@@ -214,15 +214,15 @@ export const AboutView: React.FC<AboutViewProps> = ({
               100%
             </div>
             <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-400 mt-1 font-semibold">
-              {isAr ? 'دعم العربية والإنجليزية' : 'Bilingual Support'}
+              {isAr ? 'هيكل مواصفات قياسي' : 'Standardized Blueprint'}
             </p>
           </div>
           <div>
             <div className="text-2xl sm:text-4xl font-black text-emerald-700 dark:text-emerald-400">
-              10
+              QA
             </div>
             <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-400 mt-1 font-semibold">
-              {isAr ? 'أقصى مقالات بالصفحة' : 'Max Posts/Page'}
+              {isAr ? 'قوائم فحص واستلام هندسي' : 'Engineering QA Checklists'}
             </p>
           </div>
         </div>
@@ -234,12 +234,12 @@ export const AboutView: React.FC<AboutViewProps> = ({
           <Home className="w-6 h-6" />
         </div>
         <h3 className="text-xl sm:text-2xl font-black">
-          {isAr ? 'جاهز لاستكشاف أحدث أفكار التشطيب والدهانات؟' : 'Ready to Explore Decor Ideas?'}
+          {isAr ? 'جاهز لبدء خطة التشطيب المعماري لمشروعك؟' : 'Ready to Plan Your Project Finish?'}
         </h3>
         <p className="text-xs sm:text-sm text-stone-300 max-w-lg mx-auto leading-relaxed">
           {isAr
-            ? 'تفضل بزيارة الصفحة الرئيسية للاطلاع على كافة المقالات والتقارير الإخبارية ودليل الأسعار الحديث لعام 2026.'
-            : 'Visit the home page to discover our complete collection of modern paint guides and decor news.'}
+            ? 'ارجع إلى واجهة الاستوديو لاستعراض التخصصات الهندسية الستة أو طلب مقايسة تقديرية مباشرة.'
+            : 'Visit the studio home to explore all 6 finishing disciplines or request an engineering BOQ estimate.'}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <button

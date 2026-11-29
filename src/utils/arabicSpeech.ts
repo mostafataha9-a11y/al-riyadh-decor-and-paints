@@ -79,15 +79,21 @@ export function prepareArabicSpeechText(rawText: string): string {
   if (!rawText) return '';
 
   let text = String(rawText)
-    // Strip markdown images & HTML tags
+    // Strip ATELIER_SPEC structured metadata comments, markdown images & HTML tags
+    .replace(/^\s*<!--\s*ATELIER_SPEC:[\s\S]*?-->\s*/g, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/!\[.*?\]\(.*?\)/g, ' ')
     .replace(/<[^>]+>/g, ' ')
+    // Strip markdown table separator rows and pipe delimiters
+    .replace(/^\|[\s\-:|]+\|$/gm, ' ')
+    .replace(/\|/g, ' ، ')
     // Links -> keep readable anchor text
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     // Headings & blockquotes
     .replace(/^#{1,6}\s*(.+)$/gm, '$1.')
     .replace(/^>\s*(.+)$/gm, '$1.')
-    // Bullets
+    // Checklists & Bullets
+    .replace(/^[-*•]\s*\[[xX\s]\]\s+/gm, ' ')
     .replace(/^[-*•]\s+/gm, ' ')
     // Bold/italic/code markers
     .replace(/\*\*([^*]+)\*\*/g, '$1')

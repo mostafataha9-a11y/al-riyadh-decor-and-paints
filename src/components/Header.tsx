@@ -47,12 +47,11 @@ export const Header: React.FC<HeaderProps> = ({
   const isAr = settings.language === 'ar';
   const social = settings.socialLinks;
 
-  // The 6 strict public frontend pages requested by user:
-  // الرئيسية، المقالات، معلومات عنا، اتصل بنا، سياسة الخصوصية، شروط الاستخدام
+  // The 6 strict public frontend pages:
   const publicNavItems: { id: ActiveTab; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'home', label: isAr ? 'الرئيسية' : 'Home', icon: Home },
-    { id: 'articles', label: isAr ? 'المقالات' : 'Articles', icon: BookOpen },
-    { id: 'about', label: isAr ? 'معلومات عنا' : 'About Us', icon: Info },
+    { id: 'articles', label: isAr ? 'ملفات المواصفات' : 'Specs Library', icon: BookOpen },
+    { id: 'about', label: isAr ? 'معلومات عنا' : 'About Studio', icon: Info },
     { id: 'contact', label: isAr ? 'اتصل بنا' : 'Contact Us', icon: Mail },
     { id: 'privacy', label: isAr ? 'سياسة الخصوصية' : 'Privacy', icon: ShieldCheck },
     { id: 'terms', label: isAr ? 'شروط الاستخدام' : 'Terms', icon: Scale },
@@ -66,7 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-4">
             <span className="hidden sm:inline-flex items-center gap-1.5 text-zinc-300">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              {isAr ? 'الرياض للتشطيب الداخلي وأعمال الدهانات' : 'Al-Riyadh Interior Finishing & Paints Hub'}
+              {isAr ? 'استوديو الرياض المعماري للتشطيب الداخلي المتكامل' : 'Al-Riyadh Architectural Studio — Integrated Interior Finishing'}
             </span>
             <span className="text-zinc-400 border-s border-zinc-700 ps-3 hidden md:inline">
               {new Date().toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
@@ -255,7 +254,7 @@ export const Header: React.FC<HeaderProps> = ({
               title={isAr ? 'افتح مساعد الرياض الذكي' : 'Open Al-Riyadh Bot'}
             >
               <Bot className="w-4 h-4" />
-              <span className="hidden sm:inline">{isAr ? 'مساعد الرياض' : 'Al-Riyadh Bot'}</span>
+              <span className="hidden sm:inline">{isAr ? 'المستشار الهندسي' : 'Studio Advisor'}</span>
               <span className="w-2 h-2 rounded-full bg-emerald-300 animate-ping hidden sm:inline-block"></span>
             </button>
 

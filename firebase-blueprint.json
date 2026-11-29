@@ -238,7 +238,7 @@
         },
         "themeColor": {
           "type": "string",
-          "enum": ["blue", "emerald", "purple", "amber", "rose", "slate"]
+          "enum": ["blue", "emerald", "purple", "amber", "rose", "slate", "zinc"]
         },
         "fontFamily": {
           "type": "string",

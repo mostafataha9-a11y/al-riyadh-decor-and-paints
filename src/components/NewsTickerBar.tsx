@@ -42,15 +42,15 @@ export const NewsTickerBar: React.FC<NewsTickerBarProps> = ({
 
   return (
     <div className="bg-gradient-to-r from-black via-zinc-700 to-black text-white rounded-2xl p-2.5 sm:p-3 border border-zinc-700/80 shadow-md flex items-center justify-between gap-3 overflow-hidden">
-      {/* News Badge */}
+      {/* Spec Updates Badge */}
       <div className="flex items-center gap-2 shrink-0">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-600 text-white text-[11px] font-black uppercase tracking-wider shadow-xs shadow-rose-600/30 animate-pulse">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-600 text-white text-[11px] font-black uppercase tracking-wider shadow-xs shadow-amber-600/30 animate-pulse">
           <Flame className="w-3.5 h-3.5 fill-white text-white" />
-          <span>{isAr ? 'أحدث الأخبار' : 'Latest News'}</span>
+          <span>{isAr ? 'أحدث المواصفات' : 'Latest Specs'}</span>
         </span>
         <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-zinc-200 font-medium">
           <Newspaper className="w-3.5 h-3.5 text-amber-400" />
-          <span>{isAr ? 'مستجدات التشطيب والدهانات:' : 'Decor Updates:'}</span>
+          <span>{isAr ? 'ملفات التشطيب المتكامل:' : 'Finishing Specs:'}</span>
         </span>
       </div>
 

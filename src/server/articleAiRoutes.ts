@@ -29,6 +29,13 @@ import {
   selectHumanFallbackArticle,
   buildCreativeHumanEnrichment,
 } from './fallbackArticleTemplates.ts';
+import {
+  ATELIER_FORMATS,
+  AtelierFormatId,
+  AtelierSpec,
+  embedAtelierSpec,
+  stripAtelierSpec,
+} from '../utils/atelierBlueprint.ts';
 
 export const articleAiRouter = Router();
 
@@ -256,29 +263,54 @@ articleAiRouter.post('/api/ai/generate-smart-article', async (req: Request, res:
       draftTitle,
       draftContent,
       focusKeyword,
-      tone = 'إبداعي واحترافي بأسلوب بشري دافئ',
+      tone = 'استشاري هندسي منظم بأسلوب عملي وواضح',
       creativeStyle,
+      finishingPhase = 'التأسيس الهندسي والمحارة والعزل',
+      spaceType = 'شقة سكنية عصرية',
+      budgetTier = 'قياسي متوازن',
+      executionDuration = '5 - 7 أيام عمل',
+      complexityLevel = 'تنفيذ فني متوسط',
+      recommendedMaterials = [],
       language = 'ar',
-      targetWordCount = 1200,
+      targetWordCount = 1250,
       locationPreference,
     } = req.body;
 
-    if (!images || !Array.isArray(images) || images.length === 0) {
-      return res.status(400).json({ error: 'يرجى رفع صورة واحدة على الأقل مع شرح أو وصف مختصر لها.' });
+    let rawImages: Array<{ url: string; caption?: string }> = Array.isArray(images)
+      ? images
+          .map((img: any) => ({
+            url: String(img?.url || img?.base64 || '').trim(),
+            caption: img?.caption ? String(img.caption).trim() : undefined,
+          }))
+          .filter((img) => Boolean(img.url))
+      : [];
+
+    if (rawImages.length === 0) {
+      const allocated = await allocateContextualDecorImages(3, [
+        topic || draftTitle || finishingPhase,
+        spaceType,
+      ]);
+      rawImages = allocated.map((a) => ({
+        url: a.url,
+        caption: a.defaultCaption,
+      }));
     }
 
     // Step 1: Detect duplicate images and apply AI IP Copyright protection transforms
-    const imageProtectionReport = await batchAnalyzeAndProtectImages(images);
+    const imageProtectionReport = await batchAnalyzeAndProtectImages(rawImages);
     const effectiveImages = imageProtectionReport.protectedImages;
 
-    const clampedWords = Math.max(1000, Math.min(10000, Number(targetWordCount) || 1200));
+    const clampedWords = Math.max(1000, Math.min(10000, Number(targetWordCount) || 1250));
+    const normalizedMaterials: string[] = Array.isArray(recommendedMaterials)
+      ? recommendedMaterials.map((m) => String(m).trim()).filter(Boolean).slice(0, 8)
+      : [];
 
     const defaultCaptions = [
-      'تنسيق ألوان دهانات الحوائط وبديل الرخام وبديل الخشب بإضاءة ليد مخفية 3000K',
-      'تطبيق ملمس الدهان الديكوري الفاخر (القطيفة/الستوكو) وتدرجات الألوان العصرية',
-      'تشطيبات جدارية فندقية مع تناسق الإضاءة السقفية وألواح بديل الخشب الرأسية',
-      'معالجة استواء الحوائط وتأسيس سكاكين المعجون والصنفرة الدقيقة لضمان سطح حريري',
-      'أحدث صيحات دهانات غرف المعيشة والمجالس بتناغم الأوف وايت والجريج المعاصر',
+      'توثيق ميداني لضبط المناسيب بالليزر وتكامل التأسيس مع مراحل التشطيب النهائية',
+      'تفاصيل تنفيذ الأسقف المعلقة وتوزيع الإضاءة المعمارية 3000K-4000K وتناغم التكسيات',
+      'ضبط استواء الأرضيات وفواصل البورسلين بالكلبسات مع التكسيات الجدارية',
+      'تطبيق أنظمة الدهانات المعمارية المتطورة وفحص السطح بالكشاف الجانبي 500 واط',
+      'حصر الكميات وتنسيق الخامات المعتمدة وفق مواصفات استوديو الرياض المعماري',
     ];
 
     const imageDescriptionsText = effectiveImages
@@ -286,125 +318,85 @@ articleAiRouter.post('/api/ai/generate-smart-article', async (req: Request, res:
         const hasUserCaption = img.caption && img.caption.trim().length > 0;
         const dupNote = img.isDuplicate ? ' (تنبيه: صورة مكررة تمت معالجتها بختم حماية الملكية الفكرية وتجديد التباين اللوني)' : '';
         return hasUserCaption
-          ? `الصورة رقم [${idx + 1}]${dupNote}: شرح مقدم من المدون: "${img.caption?.trim()}"`
-          : `الصورة رقم [${idx + 1}]${dupNote}: (لم يضع المدون شرحاً - المطلوب من المساعد الذكي شرح وتحليل وتفسير عناصر الديكور والدهانات والألوان وتطبيقها في هذه الصورة بدقة في حقل imageCaptions)`;
+          ? `الصورة رقم [${idx + 1}]${dupNote}: شرح مقدم من الإدارة الهندسية: "${img.caption?.trim()}"`
+          : `الصورة رقم [${idx + 1}]${dupNote}: (لم يوضع شرح - المطلوب وصف وتحليل عناصر التشطيب الداخلي والإضاءة والخامات في هذه الصورة بدقة في حقل imageCaptions)`;
       })
       .join('\n');
 
     const isAr = language === 'ar';
 
-    // 6 Master Human Creative Angles (إلغاء النمطية تماماً واعتماد أسلوب إبداعي بشري حي)
-    const creativeAngles = [
-      {
-        id: 'STORYTELLING_SITE',
-        titleAr: 'سرد قصصي ومواقف واقعية من قلب الموقع (Field Storytelling)',
-        instruction: 'ابدأ بمشهد حي وموقف واقعي من قلب موقع عمل أو معاينة حقيقية (مثلاً: حيرة عميل يرى شقته في التجمع أو الشيخ زايد معتمة، أو مشهد الغبار عند سنفرة الحائط بكشاف 500 واط). استخدم السرد القصصي المشوق، حواراً حقيقياً ومباشراً بين صاحب البيت وخبير التشطيب الداخلي والدهانات «استاذ : سيد عوض»، ثم بين كيف تحول التحدي إلى تحفة معمارية بالصور والخطوات الدقيقة.',
-      },
-      {
-        id: 'ARTISAN_INSIDER',
-        titleAr: 'أسرار المعلم المحترف وكشف حيل السوق (Artisan Master Secrets)',
-        instruction: 'تحدث بنبرة المعلم الصادق الذي يكشف المستور وأسرار الورشة: كيف يعرف صاحب البيت إن المعجون أصلي مش مغشوش؟ إيه سر سحب السكاكين المتعامدة؟ ليه تشتري سيلر مائي عالي اللزوجة حتى لو أغلى 50 جنيه؟ وليه الدهان الرخيص بيكلفك الضعف بعد سنة؟ لغة صريحة، أمينة، مبنية على خبرة ميدانية بالمواقع.',
-      },
-      {
-        id: 'SENSORY_QUIET_LUXURY',
-        titleAr: 'سيكولوجية الفخامة الهادئة وملمس الأسطح (Sensory Quiet Luxury)',
-        instruction: 'اجعل القارئ "يلمس ويحس" بالديكور قبل أن يراه: برودة ملمس الستوكو الإيطالي، النعومة المخملية للقطيفة تحت إضاءة الليد الدافئة 3000K، ارتداد ضوء الشمس في فترة العصر على جدار الجريج، والرائحة النظيفة للدهان الأكريليكي الخالي من الرصاص، وكيف ينعكس كل ذلك على راحة الأعصاب والهدوء النفسي للأسرة.',
-      },
-      {
-        id: 'MYTH_BUSTING_CONSULTANCY',
-        titleAr: 'تفنيد الأوهام ومواجهة أخطاء التشطيب الشائعة (Myth-Busting Masterclass)',
-        instruction: 'واجه المفاهيم الخاطئة المتوارثة وجهاً لوجه: وهم "الأبيض الصريح بيوسّع الشقة دايماً"، وهم "أي معجون ينفع للحمام والمطبخ"، وهم "بديل الرخام هيتخدش وهيقع بعد سنة". فند كل خرافة بأدلة هندسية وتجارب فيزيائية واضحة، وقدم البديل الصحيح الذي يوفر المال ويدوم لعقد كامل.',
-      },
-      {
-        id: 'REAL_COST_VALUATION',
-        titleAr: 'دراسة الجدوى والتكلفة الحقيقية بالجنيه والدولار (Real Market Value & Budget)',
-        instruction: 'قدم تحليلاً مالياً وميدانياً صريحاً: حسابات تكلفة المتر المربع لتشطيب شقة 120م² أو 180م² بالتفصيل، أين يجب أن تستثمر دون بخل (التأسيس والعزل والسيلر)، وأين يمكنك التوفير الذكي (بديل الخشب الصيني عالي الجودة مقابل المستورد الفاخر)، مع نصائح تسعير من واقع أسواق 2026.',
-      },
-      {
-        id: 'ARTISTIC_ALCHEMY',
-        titleAr: 'كيمياء الألوان وخلطات الباليتات المبتكرة لعام 2026 (Color & Texture Alchemy)',
-        instruction: 'عشاق التميز: ركز على أحدث تقنيات دمج الجير الصخري Limewash، وبديل الرخام الشفاف المضيء Backlit، وأكواد باليتات 2026 الفريدة (مثل Breeze 10341، و Timeless 1024). اشرح كيمياء تفاعل الضوء الطبيعي مع جزيئات الطلاء المط وربع اللامع.',
-      },
-    ];
-
-    const requestedAngle = creativeStyle
-      ? creativeAngles.find((a) => a.id === String(creativeStyle).trim())
+    const requestedFormat = creativeStyle
+      ? ATELIER_FORMATS.find((f) => f.id === (String(creativeStyle).trim() as AtelierFormatId))
       : undefined;
-    const pickedAngle = requestedAngle || creativeAngles[Math.floor(Math.random() * creativeAngles.length)];
+    const pickedFormat = requestedFormat || ATELIER_FORMATS[0];
 
-    const systemInstruction = `أنت كاتب مقالات إبداعي وخبير تشطيب داخلي وأعمال دهانات بشري حقيقي لموقع ومدونة «الرياض للتشطيب الداخلي والدهانات» (Al-Riyadh Decor & Paints) بإشراف صاحب الموقع «استاذ : سيد عوض».
+    const systemInstruction = `أنت المدير الفني ومستشار المواصفات الهندسية في «استوديو الرياض المعماري للتشطيب المتكامل» (Al-Riyadh Architectural Studio) بإشراف المدير الفني «استاذ : سيد عوض».
+مهمتك صياغة «ملف مواصفات وتنفيذ هندسي متكامل» (Atelier Blueprint v2) في مجال التشطيب الداخلي الشامل (من التأسيس والعزل والمحارة إلى الأسقف والإضاءة والأرضيات والتكسيات والدهانات والاستلام وحصر الكميات).
 
-دستور الإبداع البشري ومكافحة الأسلوب النمطي (Human Originality & Anti-Cliché Mandate):
-1. **الصوت البشري الطبيعي والحرارة الإنسانية:**
-   - اكتب كإنسان مبدع يجلس مع صاحب المنزل يشرح له أسرار منزله بشغف وحب حقيقي للصنعة.
-   - افتح المقال بموقف درامي أو سردي فوري في قلب الحدث (In Media Res)، بعيداً تماماً عن المقدمات الإنشائية الجامدة.
-   - استخدم التشبيهات البصرية والحسية الحية: (ملمس الحائط كقشرة البيضة المخملية، لمعان عروق الرخام كخيوط الذهب، صلابة المعجون بعد الجفاف كالحجر الجيري، الإضاءة الدافئة التي تحول الصالة إلى جناح فندقي).
+دستور الجودة المعمارية ومنع الأسلوب الإنشائي السطحي:
+1. **الهيكل الإلزامي الموحد (7 أقسام واضحة بتنسيق Markdown):**
+   - \`## 🎯 الرؤية المعمارية ونطاق البند\`
+   - \`## 🧱 المواصفات الفنية والخامات المعتمدة\`
+   - \`## 🛠️ تسلسل التنفيذ الميداني خطوة بخطوة\` (قائمة مرقمة منظمة)
+   - \`## ⚖️ مصفوفة المقارنة والتكلفة التقديرية\` (جدول Markdown منظم بـ | ... | يقارن بين الفئات أو البدائل)
+   - \`> ⚠️ **تنبيه هندسي حرج:** ...\` (ملاحظة سلامة وجودة واضحة)
+   - \`## ⚠️ أخطاء تنفيذية شائعة وكيفية تلافيها\`
+   - \`## ✅ قائمة فحص الاستلام الهندسي\` (صناديق تحقق بصيغة \`- [ ] ...\`)
+   - \`## ❓ الأسئلة الفنية المتكررة (Technical FAQ)\`
 
-2. **قائمة المحظورات الروبوتية الصارمة (BANNED AI CLICHÉS - يُمنع كتابة أي منها نهائياً):**
-   ❌ "في عالم الديكور المتسارع..." أو "في عالم الديكور الحديث..."
-   ❌ "تعتبر دهانات الحوائط حجر الزاوية..." أو "يلعب الدهان دوراً حيوياً..."
-   ❌ "في هذا المقال سنتعرف على..." أو "في هذه المقالة سوف نلقي الضوء..."
-   ❌ "مما لا شك فيه..." أو "لا يخفى على أحد..."
-   ❌ "سواء كنت تبحث عن... أو..."
-   ❌ "دعونا نستكشف..." أو "دعنا نتعمق..."
-   ❌ "وفي الختام..." أو "وخلاصة القول..." أو "في النهاية يمكن القول..."
-   ❌ استخدام الرصاصات السردية الجافة التي تشبه القوائم الروبوتية دون شرح حكائي غني.
+2. **معلومات المواصفة الهندسية المرفقة مع الطلب:**
+   - نمط الملف المختار: «${pickedFormat.titleAr}» — ${pickedFormat.instruction}
+   - مرحلة/تخصص التشطيب: **${finishingPhase}**
+   - نوع الفراغ المستهدف: **${spaceType}**
+   - فئة الميزانية: **${budgetTier}**
+   - مدة التنفيذ التقديرية: **${executionDuration}**
+   - مستوى التعقيد الفني: **${complexityLevel}**
+   - الخامات المحددة: ${normalizedMaterials.length > 0 ? normalizedMaterials.join('، ') : 'استنتج أدق الخامات القياسية للبند'}
 
-3. **الزاوية الإبداعية المعتمدة لهذا المقال حصراً:**
-«${pickedAngle.titleAr}»: ${pickedAngle.instruction}
+3. **قائمة المحظورات الإنشائية (يُمنع كتابتها نهائياً):**
+   ❌ "في عالم الديكور المتسارع..." ❌ "مما لا شك فيه..." ❌ "سواء كنت تبحث عن..." ❌ "وفي الختام..." ❌ "في هذا المقال سنتعرف على..."
 
-4. **مصطلحات الموقع والحرفية المصرية والعالمية الحقيقية:**
-استخدم لغة مهندسي الديكور والصنايعية المحترفين بوعي ورقي: (سكاكين المعجون المتقاطعة، كشاف 500 شمعة لفحص التموجات، حجر الجلخ وصنفرة 320، سيلر مائي بوليمري عازل، ميزان الليزر ثلاثي الأبعاد، شرائح WPC بديل الخشب، ألواح PVC بديل الرخام، دهان ستوكو أنتيكو ومارمورينو، إضاءة 3000 كلفن دافئة مقابل 6500 كلفن الباردة، أكواد جوتن وسيبس وسايبس).
+4. **الطول وتوزيع الصور:**
+   - يجب أن يتجاوز النص **${clampedWords} كلمة** (بحد أدنى 1000 كلمة).
+   - وزع وسوم \`[[IMAGE_0]]\`, \`[[IMAGE_1]]\`, ... بين الأقسام الهندسية، مع شروحات تحليلية دقيقة في \`imageCaptions\`.
 
-5. **طول المقال والعمق:**
-يجب أن يكون المقال ثرياً، ممتعاً، ومترابطاً ويتجاوز 1000 كلمة (${clampedWords} كلمة مستهدفة) ليستوفي شروط Google AdSense التامة وقيمة E-E-A-T.
-
-6. **توزيع الصور وسياق Google Maps:**
-وزع وسوم [[IMAGE_0]]... داخل المقال، واجعل شروحات الصور (imageCaptions) نصوصاً تحليلية إبداعية وليست جملاً مكررة.
-
-يجب إخراج الرد بتنسيق JSON حصراً:
+أخرج الرد بتنسيق JSON حصراً دون أي نص خارجه:
 {
-  "title": "عنوان جذاب وإبداعي بأسلوب بشري مبتكر غير مكرر",
-  "excerpt": "موجز تشويقي غني يبرز القيمة الفريدة للمقال",
-  "creativeAngle": "${pickedAngle.id}",
-  "imageCaptions": [
-    "شرح فني تحليلي دقيق للصورة الأولى يوضح درجات الطلاء وتفاصيل الديكور",
-    "شرح فني تحليلي للصورة الثانية..."
-  ],
-  "content": "المحتوى الكامل للمقال بتنسيق Markdown متضمناً H2, H3, نقاط وقوائم سردية, [[IMAGE_0]]..., قسم نصائح استشاري التشطيب الداخلي والدهانات استاذ : سيد عوض، وقسم الأسئلة الشائعة (FAQ) الواقعية",
-  "category": "دهانات وديكورات داخلية",
-  "tags": ["دهانات حوائط", "ديكورات مودرن", "بديل رخام", "بديل خشب", "ألوان 2026"],
+  "title": "عنوان هندسي ومعماري احترافي دقيق غير مكرر",
+  "excerpt": "ملخص تنفيذي غني يوضح نطاق المواصفة الهندسية والقيمة العملية",
+  "creativeAngle": "${pickedFormat.id}",
+  "imageCaptions": ["شرح فني تحليلي للصورة 1", "شرح فني تحليلي للصورة 2"],
+  "content": "النص الكامل بالهيكل المعماري ذي الـ 7 أقسام متضمناً جدول Markdown وقائمة - [ ] وصندوق > ⚠️ ووسوم [[IMAGE_0]]...",
+  "category": "${finishingPhase}",
+  "tags": ["تشطيب متكامل", "${finishingPhase}", "${spaceType}", "مواصفات هندسية"],
   "focusKeyword": "الكلمة المفتاحية المستهدفة",
-  "secondaryKeywords": ["كلمات سيو مكملة", "مرادفات بحثية"],
-  "metaDescription": "وصف ميتا مخصص لمحركات البحث",
-  "googleMapsLocation": {
-    "city": "القاهرة",
-    "area": "التجمع الخامس والقاهرة الجديدة",
-    "fullAddress": "شارع التسعين الجنوبي، التجمع الخامس، القاهرة الجديدة، مصر",
-    "mapUrl": "https://maps.google.com/?q=New+Cairo+Egypt"
-  },
+  "secondaryKeywords": ["كلمات مفتاحية تقنية مكملة"],
+  "metaDescription": "وصف ميتا احترافي لمحركات البحث",
   "seoScore": 98,
-  "humanToneScore": 100,
+  "humanToneScore": 99,
   "adSenseCompliant": true,
   "readingTime": 6
 }`;
 
-    const userPrompt = `بيانات مسودة المقال المقدمة من صاحب الموقع «استاذ : سيد عوض»:
-- الفكرة أو الموضوع المقترح: ${topic || draftTitle || 'استنتج عنواناً إبداعياً جذاباً ومتوافقاً مع معايير أدسنس في عالم الدهانات والديكور بناءً على الصور المرفوعة'}
-- الكلمة المفتاحية (SEO): ${focusKeyword || 'استخرج أقوى كلمة مفتاحية حقيقية للدهانات وتنسيق الحوائط'}
-- نبرة المقال وأسلوبه: ${tone}
-- عدد الكلمات المطلوب: ${clampedWords} كلمة (لا يقل عن 1000 كلمة مطلقاً وفق سياسة الجودة)
-- التفضيل الجغرافي للموقع إن وُجد: ${locationPreference || 'القاهرة الجديدة، التجمع الخامس والشيخ زايد'}
-- مسودة الكاتب: ${draftContent && draftContent.trim() ? `"${draftContent}"` : 'مسودة فارغة - المطلوب إكمال وصياغة مقال فندقي كامل بأسلوب بشري دافئ من الصفر'}
-- شروحات وتفاصيل الصور المرفوعة (${images.length} صورة):
+    const userPrompt = `بيانات ملف المواصفة الهندسية المقدمة من إدارة «استوديو الرياض المعماري» بإشراف «استاذ : سيد عوض»:
+- الموضوع / عنوان البند: ${topic || draftTitle || `مواصفات وتنفيذ ${finishingPhase} في ${spaceType}`}
+- الكلمة المفتاحية المستهدفة: ${focusKeyword || finishingPhase}
+- مرحلة التشطيب: ${finishingPhase}
+- نوع الفراغ: ${spaceType} | فئة الميزانية: ${budgetTier} | المدة: ${executionDuration}
+- الخامات المحددة: ${normalizedMaterials.length > 0 ? normalizedMaterials.join('، ') : 'مواصفات قياسية معتمدة'}
+- أسلوب الصياغة: ${tone}
+- عدد الكلمات المطلوب: ${clampedWords} كلمة (لا يقل عن 1000 كلمة)
+- النطاق الجغرافي إن وُجد: ${locationPreference || 'الرياض والقاهرة الجديدة'}
+- مسودة أو ملاحظات المهندس: ${draftContent && draftContent.trim() ? `"${draftContent}"` : 'لا توجد مسودة أولية - المطلوب إنشاء ملف مواصفات وتنفيذ كامل من الصفر'}
+- توثيق الصور (${rawImages.length} صورة):
 ${imageDescriptionsText}
 
-المطلوب: إكمال وصياغة المقال كاملاً بأسلوب بشري شيق متوافق 100% مع معايير Google AdSense ودمج كافة الصور وموقع Google Maps.`;
+المطلوب: إخراج ملف مواصفات وتنفيذ متكامل بالهيكل الهندسي الجديد بتنسيق JSON فقط.`;
 
-    // Extract base64 image parts for multimodal vision analysis (Gemini 3.8 Flash & Grok)
+    // Extract base64 image parts for multimodal vision analysis
     const aiImageParts: Array<{ mimeType: string; data: string }> = [];
-    for (const img of images) {
-      const src = (img.url || img.base64 || '').trim();
+    for (const img of rawImages) {
+      const src = (img.url || '').trim();
       const match = src.match(/^data:([^;]+);base64,(.+)$/);
       if (match) {
         aiImageParts.push({ mimeType: match[1], data: match[2] });
@@ -427,7 +419,7 @@ ${imageDescriptionsText}
         systemInstruction,
         prompt: userPrompt,
         responseJson: true,
-        temperature: 0.7,
+        temperature: 0.65,
         provider: requestedProvider,
         timeoutMs: 45000,
         images: aiImageParts.length > 0 ? aiImageParts.slice(0, 5) : undefined,
@@ -444,7 +436,7 @@ ${imageDescriptionsText}
     }
 
     if (!parsedData || !parsedData.content || parsedData.content.length < 500) {
-      console.warn('[Article Engine] AI API unavailable or incomplete, synthesizing autonomous AdSense-compliant human decor article.');
+      console.warn('[Article Engine] AI API unavailable or incomplete, synthesizing autonomous Atelier Blueprint engineering dossier.');
       const fallbackResult = selectHumanFallbackArticle({
         topic,
         draftTitle,
@@ -452,8 +444,13 @@ ${imageDescriptionsText}
         focusKeyword,
         imagesCount: effectiveImages.length,
         imageCaptions: effectiveImages.map((img: any) => (img?.caption ? String(img.caption).trim() : '')),
-        userAngleId: pickedAngle.id,
+        userAngleId: pickedFormat.id,
         targetWordCount: clampedWords,
+        finishingPhase,
+        spaceType,
+        budgetTier,
+        executionDuration,
+        materials: normalizedMaterials,
       });
 
       parsedData = {
@@ -461,7 +458,7 @@ ${imageDescriptionsText}
         excerpt: fallbackResult.excerpt,
         imageCaptions: fallbackResult.imageCaptions,
         content: fallbackResult.content,
-        category: 'دهانات وديكورات داخلية',
+        category: fallbackResult.category || finishingPhase,
         tags: fallbackResult.tags,
         focusKeyword: fallbackResult.focusKeyword,
         secondaryKeywords: fallbackResult.secondaryKeywords,
@@ -475,7 +472,8 @@ ${imageDescriptionsText}
       };
     }
 
-    let workingImages = effectiveImages.length > 0 ? [...effectiveImages] : (Array.isArray(images) ? [...images] : []);
+    let workingImages: Array<{ url: string; caption?: string }> =
+      effectiveImages.length > 0 ? [...effectiveImages] : [...rawImages];
     if (workingImages.length === 0) {
       const neededCount = Math.max(4, Math.round(clampedWords / 250));
       const allocated = await allocateContextualDecorImages(neededCount, [topic || draftTitle || '']);
@@ -491,7 +489,7 @@ ${imageDescriptionsText}
 
     for (let idx = 0; idx < workingImages.length; idx++) {
       const img = workingImages[idx];
-      let imgSrc = (img.url || img.base64 || '').trim();
+      let imgSrc = (img.url || '').trim();
 
       if (!imgSrc || seenImageUrlsInArticle.has(imgSrc)) {
         const fallbackAlloc = await allocateContextualDecorImages(1, [topic || ''], seenImageUrlsInArticle);
@@ -527,7 +525,7 @@ ${imageDescriptionsText}
       }
     }
 
-    finalContent = finalContent.replace(/\[\[IMAGE_\d+\]\]/g, '').trim();
+    finalContent = stripAtelierSpec(finalContent).replace(/\[\[IMAGE_\d+\]\]/g, '').trim();
 
     // Contextual Location & Google Maps Anchor:
     // Respect settings.businessLocation or user preference; NEVER inject fake hardcoded addresses.
@@ -536,13 +534,13 @@ ${imageDescriptionsText}
 
     if (configuredLocation && (configuredLocation.mapUrl || configuredLocation.fullAddress)) {
       parsedData.googleMapsLocation = configuredLocation;
-      const mapsBlock = `\n\n---\n### 📍 استشارات ومعاينة الموقع الميداني\nيسعد الخبير **استاذ : سيد عوض** وفريق عمل «الرياض للتشطيب الداخلي والدهانات» بتقديم خدمات المعاينة الميدانية وتنفيذ الدهانات والتشطيبات الفاخرة.\n${configuredLocation.fullAddress ? `- **الموقع المعتمد:** ${configuredLocation.fullAddress}\n` : ''}${configuredLocation.mapUrl ? `- **رابط الخريطة:** [عرض موقع المعاينة على خرائط Google](${configuredLocation.mapUrl})\n` : ''}---\n`;
+      const mapsBlock = `\n\n---\n### 📍 استشارات ومعاينة الموقع الميداني\nيسعد المدير الفني **استاذ : سيد عوض** وفريق «استوديو الرياض المعماري للتشطيب المتكامل» بتقديم خدمات المعاينة الميدانية وإعداد المواصفات الهندسية وتنفيذ التشطيب الداخلي الشامل.\n${configuredLocation.fullAddress ? `- **الموقع المعتمد:** ${configuredLocation.fullAddress}\n` : ''}${configuredLocation.mapUrl ? `- **رابط الخريطة:** [عرض موقع الاستوديو على خرائط Google](${configuredLocation.mapUrl})\n` : ''}---\n`;
       if (!finalContent.includes('Google Maps') && !finalContent.includes('خرائط Google')) {
         finalContent += mapsBlock;
       }
     } else if (locationPreference && typeof locationPreference === 'string' && locationPreference.trim()) {
       const cleanPref = locationPreference.trim();
-      const mapsBlock = `\n\n---\n### 📍 خدمات المعاينة الميدانية والتشطيبات\nيسعد الخبير **استاذ : سيد عوض** بتقديم خدمات المعاينة الميدانية وتنفيذ الدهانات المتخصصة في نطاق **${cleanPref}** والمناطق المحيطة.\n---\n`;
+      const mapsBlock = `\n\n---\n### 📍 خدمات المعاينة الميدانية والتشطيب المتكامل\nيسعد المدير الفني **استاذ : سيد عوض** وفريق «استوديو الرياض المعماري» بتقديم خدمات المعاينة الميدانية وتنفيذ بنود التشطيب الداخلي في نطاق **${cleanPref}** والمناطق المحيطة.\n---\n`;
       if (!finalContent.includes('المعاينة الميدانية')) {
         finalContent += mapsBlock;
       }
@@ -571,8 +569,22 @@ ${imageDescriptionsText}
       }
     }
 
-    parsedData.content = finalContent;
-    parsedData.slug = sanitizeArticleSlug(parsedData.slug || parsedData.title || topic || 'decor-post');
+    const atelierSpec: AtelierSpec = {
+      systemVersion: 'v2-atelier',
+      formatId: pickedFormat.id,
+      formatLabel: pickedFormat.titleAr,
+      phase: finishingPhase,
+      spaceType,
+      budgetTier,
+      duration: executionDuration,
+      complexity: complexityLevel,
+      materials: normalizedMaterials,
+    };
+
+    const contentWithSpec = embedAtelierSpec(finalContent, atelierSpec);
+    parsedData.content = contentWithSpec;
+    parsedData.atelierSpec = atelierSpec;
+    parsedData.slug = sanitizeArticleSlug(parsedData.slug || parsedData.title || topic || 'atelier-spec');
 
     if (!parsedData.featuredImage) {
       parsedData.featuredImage = embeddedImages[0]?.url || EXPANDED_DECOR_CATALOG[0].url;
@@ -584,7 +596,7 @@ ${imageDescriptionsText}
       title: parsedData.title,
       content: finalContent,
       excerpt: parsedData.excerpt,
-      category: parsedData.category,
+      category: parsedData.category || finishingPhase,
       status: 'published',
       tags: parsedData.tags,
     }, {
@@ -618,12 +630,12 @@ ${imageDescriptionsText}
     let dynamicHumanTone = Math.min(82, creativityReport.humanScore - 18);
     if (actualWordCount >= 1000) dynamicHumanTone += 8;
     if (cleanContent.includes('سيد عوض')) dynamicHumanTone += 6;
-    if (cleanContent.includes('نصيحة') || cleanContent.includes('توصيات') || cleanContent.includes('تطبيق')) dynamicHumanTone += 4;
+    if (cleanContent.includes('قائمة فحص') || cleanContent.includes('تنبيه هندسي') || cleanContent.includes('تطبيق')) dynamicHumanTone += 4;
     parsedData.humanToneScore = validation.valid ? Math.min(99, dynamicHumanTone) : Math.min(65, dynamicHumanTone);
     parsedData.humanCreativity = creativityReport;
 
-    if (!parsedData.focusKeyword) parsedData.focusKeyword = focusKeyword || topic || 'أحدث دهانات الحوائط والديكور الحديث';
-    if (!parsedData.category) parsedData.category = 'دهانات وديكورات داخلية';
+    if (!parsedData.focusKeyword) parsedData.focusKeyword = focusKeyword || topic || finishingPhase;
+    if (!parsedData.category) parsedData.category = finishingPhase;
     parsedData.rewrittenByAi = true;
     parsedData.providerUsed = providerUsed;
     parsedData.modelUsed = modelUsed;
@@ -635,7 +647,7 @@ ${imageDescriptionsText}
     parsedData.ipProtectionNotice = imageProtectionReport.summaryNoticeAr;
     parsedData.hasDuplicateImages = imageProtectionReport.hasDuplicates;
     parsedData.protectedImages = imageProtectionReport.protectedImages;
-    parsedData.creativeAngle = parsedData.creativeAngle || pickedAngle.id;
+    parsedData.creativeAngle = parsedData.creativeAngle || pickedFormat.id;
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.json(parsedData);

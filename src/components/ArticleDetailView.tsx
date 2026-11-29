@@ -28,7 +28,13 @@ import {
   Home,
   CheckCircle2,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Compass,
+  Clock3,
+  Coins,
+  Layers,
+  CheckSquare,
+  ListChecks
 } from 'lucide-react';
 import { Article, Comment, SiteSettings, BroadcastHistoryItem } from '../types/blog';
 import { AuthorBadge } from './AuthorBadge';
@@ -42,6 +48,7 @@ import {
   ArabicSpeechController,
   createArticleSpeechChunks,
 } from '../utils/arabicSpeech';
+import { parseAtelierSpec, stripAtelierSpec } from '../utils/atelierBlueprint';
 
 
 interface ArticleDetailViewProps {
@@ -219,13 +226,90 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
     .filter((a) => a.id !== article.id && a.category === article.category)
     .slice(0, 3);
 
-  // Render markdown content safely with headings, styled blockquotes, and embedded image figures
-  const renderFormattedContent = (rawText: string) => {
-    const lines = rawText.split('\n');
-    const elements: React.ReactNode[] = [];
+  // Parse optional Atelier Spec Sheet metadata & clean body
+  const atelierSpec = React.useMemo(() => parseAtelierSpec(article?.content || ''), [article?.content]);
+  const cleanBodyContent = React.useMemo(() => stripAtelierSpec(article?.content || ''), [article?.content]);
+  const h2Headings = React.useMemo(() => {
+    const matches = cleanBodyContent.match(/^##\s+.+/gm) || [];
+    return matches.map((m, i) => ({
+      id: `section-${i}`,
+      title: m.replace(/^##\s+/, '').trim(),
+    }));
+  }, [cleanBodyContent]);
 
-    lines.forEach((line, idx) => {
+  // Render markdown content safely with headings, comparison tables, checklists, engineering callouts, and image figures
+  const renderFormattedContent = (rawText: string) => {
+    const cleanText = stripAtelierSpec(rawText);
+    const lines = cleanText.split('\n');
+    const elements: React.ReactNode[] = [];
+    let h2Counter = 0;
+
+    let idx = 0;
+    while (idx < lines.length) {
+      const line = lines[idx];
       const trimmed = line.trim();
+
+      // Multi-line Markdown Table block detection (| col | col |)
+      if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+        const tableLines: string[] = [];
+        while (idx < lines.length && lines[idx].trim().startsWith('|') && lines[idx].trim().endsWith('|')) {
+          tableLines.push(lines[idx].trim());
+          idx++;
+        }
+
+        if (tableLines.length >= 2) {
+          const parseRow = (r: string) =>
+            r
+              .slice(1, -1)
+              .split('|')
+              .map((c) => c.trim());
+
+          const headers = parseRow(tableLines[0]);
+          const isSeparatorRow = (r: string) => /^[\s|:-]+$/.test(r);
+          const bodyStart = isSeparatorRow(tableLines[1]) ? 2 : 1;
+          const rows = tableLines.slice(bodyStart).map(parseRow);
+
+          elements.push(
+            <div key={`table-${idx}`} className="my-6 overflow-x-auto rounded-2xl border border-[#D8CBB8] dark:border-zinc-700 shadow-sm bg-[#F8F2E9] dark:bg-zinc-900">
+              <table className="w-full text-start text-xs sm:text-sm border-collapse">
+                <thead className="bg-gradient-to-r from-black via-zinc-800 to-black text-white">
+                  <tr>
+                    {headers.map((h, hIdx) => (
+                      <th key={hIdx} className="px-4 py-3 text-start font-bold border-b border-zinc-700 whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#D8CBB8] dark:divide-zinc-800">
+                  {rows.map((cells, rIdx) => (
+                    <tr
+                      key={rIdx}
+                      className={rIdx % 2 === 0 ? 'bg-[#F8F2E9] dark:bg-zinc-900' : 'bg-[#EADFD0]/55 dark:bg-zinc-800/50'}
+                    >
+                      {cells.map((cell, cIdx) => (
+                        <td key={cIdx} className="px-4 py-3 text-zinc-800 dark:text-stone-200 leading-relaxed">
+                          {parseInlineDecorText(cell, isAr)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+          continue;
+        }
+        // Fallback if single pipe line
+        idx--;
+      }
+
+      // Horizontal rule
+      if (/^---+$/.test(trimmed)) {
+        elements.push(<hr key={idx} className="my-6 border-[#D8CBB8] dark:border-zinc-800" />);
+        idx++;
+        continue;
+      }
 
       // Image detection: ![caption](url)
       const imgMatch = trimmed.match(/^!\[(.*?)\]\((.*?)\)$/);
@@ -253,7 +337,8 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
             )}
           </figure>
         );
-        return;
+        idx++;
+        continue;
       }
 
       // Italic caption standalone: *text*
@@ -263,7 +348,8 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
             {trimmed.slice(1, -1)}
           </p>
         );
-        return;
+        idx++;
+        continue;
       }
 
       // H1 / Title inside content (Charcoal-to-Black Gradient)
@@ -273,37 +359,71 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
             {trimmed.slice(2)}
           </h2>
         );
-        return;
+        idx++;
+        continue;
       }
 
-      // H2 Heading (Emerald Forest with Accent Border and Soft Background)
+      // H2 Heading (Emerald Forest with Accent Border, Soft Background, and anchor ID)
       if (trimmed.startsWith('## ')) {
+        const anchorId = `section-${h2Counter++}`;
         elements.push(
-          <h3 key={idx} className="text-xl sm:text-2xl font-bold text-emerald-900 dark:text-emerald-300 mt-8 mb-3.5 border-s-4 border-emerald-600 dark:border-emerald-500 ps-3.5 bg-emerald-50/70 dark:bg-emerald-950/25 py-2 rounded-e-2xl shadow-xs">
+          <h3 id={anchorId} key={idx} className="scroll-mt-24 text-xl sm:text-2xl font-bold text-emerald-900 dark:text-emerald-300 mt-8 mb-3.5 border-s-4 border-emerald-600 dark:border-emerald-500 ps-3.5 bg-emerald-50/70 dark:bg-emerald-950/25 py-2 rounded-e-2xl shadow-xs">
             {trimmed.slice(3)}
           </h3>
         );
-        return;
+        idx++;
+        continue;
       }
 
-      // H3 Heading (Warm Amber / Terracotta Accent)
+      // H3 Heading (Warm Amber Accent)
       if (trimmed.startsWith('### ')) {
         elements.push(
           <h4 key={idx} className="text-lg sm:text-xl font-bold text-amber-800 dark:text-amber-300 mt-6 mb-2.5 border-s-2 border-amber-500 ps-2.5">
             {trimmed.slice(4)}
           </h4>
         );
-        return;
+        idx++;
+        continue;
       }
 
-      // Blockquote
+      // Engineering Callout Blockquote (> ⚠️ / > ✅ / > 💡 / > ...)
       if (trimmed.startsWith('> ')) {
+        const quoteText = trimmed.slice(2);
+        const isWarning = quoteText.includes('⚠️');
+        const isTip = quoteText.includes('💡') || quoteText.includes('✅');
+        const quoteClass = isWarning
+          ? 'my-6 p-4 rounded-2xl bg-amber-500/10 dark:bg-amber-950/30 border-s-4 border-amber-500 text-sm sm:text-base text-zinc-900 dark:text-amber-100 font-medium'
+          : isTip
+          ? 'my-6 p-4 rounded-2xl bg-emerald-500/10 dark:bg-emerald-950/30 border-s-4 border-emerald-600 text-sm sm:text-base text-zinc-900 dark:text-emerald-100 font-medium'
+          : 'my-6 p-4 rounded-2xl bg-[#EADFD0] dark:bg-zinc-900 border-s-4 border-zinc-800 dark:border-zinc-500 text-sm sm:text-base italic text-zinc-800 dark:text-stone-200';
         elements.push(
-          <blockquote key={idx} className="my-6 p-4 rounded-2xl bg-[#EADFD0] dark:bg-zinc-900 border-s-4 border-zinc-800 dark:border-zinc-500 text-sm sm:text-base italic text-zinc-800 dark:text-stone-200">
-            {parseInlineDecorText(trimmed.slice(2), isAr)}
+          <blockquote key={idx} className={quoteClass}>
+            {parseInlineDecorText(quoteText, isAr)}
           </blockquote>
         );
-        return;
+        idx++;
+        continue;
+      }
+
+      // Task Checklist (- [ ] or - [x])
+      const checkMatch = trimmed.match(/^-\s+\[([ xX])\]\s+(.*)$/);
+      if (checkMatch) {
+        const isChecked = checkMatch[1].toLowerCase() === 'x';
+        elements.push(
+          <div
+            key={idx}
+            className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#EADFD0]/70 dark:bg-zinc-800/60 border border-[#D8CBB8]/80 dark:border-zinc-700/70 my-2 text-sm sm:text-base text-zinc-800 dark:text-stone-200"
+          >
+            <CheckSquare
+              className={`w-4 h-4 shrink-0 mt-1 ${
+                isChecked ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+              }`}
+            />
+            <span className="leading-relaxed">{parseInlineDecorText(checkMatch[2], isAr)}</span>
+          </div>
+        );
+        idx++;
+        continue;
       }
 
       // Bullet List
@@ -313,7 +433,8 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
             {parseInlineDecorText(trimmed.slice(2), isAr)}
           </li>
         );
-        return;
+        idx++;
+        continue;
       }
 
       // Numbered List
@@ -324,7 +445,8 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
             {parseInlineDecorText(numMatch[1], isAr)}
           </li>
         );
-        return;
+        idx++;
+        continue;
       }
 
       // Regular Paragraph with Inline Decor Parsing & Interactive Hover Tooltips
@@ -335,7 +457,9 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
           </p>
         );
       }
-    });
+
+      idx++;
+    }
 
     // Ad Slot 4: Mid-Article Smart Ad Banner (الرابع في منتصف المقالات)
     if (elements.length > 3 && settings.ads?.enabled && settings.ads.articleMiddle?.enabled) {
@@ -538,6 +662,98 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
         />
       </div>
 
+      {/* Architectural Spec Sheet Card (بطاقة المواصفات الهندسية للبند) */}
+      {(atelierSpec || h2Headings.length > 1) && (
+        <section className="rounded-3xl bg-gradient-to-br from-black via-zinc-900 to-black text-white p-5 sm:p-7 border border-zinc-700 shadow-xl space-y-5">
+          {atelierSpec && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <Compass className="w-5 h-5 text-amber-300" />
+                  <h2 className="font-black text-sm sm:text-base text-white">
+                    {isAr ? 'بطاقة المواصفات الهندسية للبند' : 'Architectural Specification Card'}
+                  </h2>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-zinc-800 border border-zinc-600 text-amber-300 text-[11px] font-bold">
+                  {atelierSpec.phase}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 rounded-2xl bg-zinc-800/80 border border-zinc-700/70 space-y-1">
+                  <span className="text-stone-400 flex items-center gap-1 text-[11px]">
+                    <Layers className="w-3.5 h-3.5 text-amber-300" />
+                    {isAr ? 'نوع الفراغ' : 'Space Type'}
+                  </span>
+                  <strong className="text-white block">{atelierSpec.spaceType}</strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-zinc-800/80 border border-zinc-700/70 space-y-1">
+                  <span className="text-stone-400 flex items-center gap-1 text-[11px]">
+                    <Coins className="w-3.5 h-3.5 text-amber-300" />
+                    {isAr ? 'الفئة والميزانية' : 'Budget Tier'}
+                  </span>
+                  <strong className="text-white block">{atelierSpec.budgetTier}</strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-zinc-800/80 border border-zinc-700/70 space-y-1">
+                  <span className="text-stone-400 flex items-center gap-1 text-[11px]">
+                    <Clock3 className="w-3.5 h-3.5 text-amber-300" />
+                    {isAr ? 'المدة القياسية' : 'Duration'}
+                  </span>
+                  <strong className="text-white block">{atelierSpec.duration}</strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-zinc-800/80 border border-zinc-700/70 space-y-1">
+                  <span className="text-stone-400 flex items-center gap-1 text-[11px]">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    {isAr ? 'التعقيد الفني' : 'Complexity'}
+                  </span>
+                  <strong className="text-white block">{atelierSpec.complexity}</strong>
+                </div>
+              </div>
+
+              {atelierSpec.materials && atelierSpec.materials.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-stone-400 font-semibold me-1">
+                    {isAr ? 'الخامات المعتمدة:' : 'Approved Materials:'}
+                  </span>
+                  {atelierSpec.materials.map((mat: string, i: number) => (
+                    <span
+                      key={i}
+                      className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-stone-200 font-medium"
+                    >
+                      {mat}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {h2Headings.length > 1 && (
+            <div className="pt-2 border-t border-zinc-800/80 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-stone-400">
+                <ListChecks className="w-3.5 h-3.5 text-amber-300" />
+                <span>{isAr ? 'الانتقال السريع لأقسام الملف الهندسي:' : 'Quick Section Navigation:'}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {h2Headings.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById(h.id);
+                      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-stone-200 hover:text-amber-300 text-[11px] font-medium transition-colors cursor-pointer"
+                  >
+                    {h.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Article Body Content */}
       <div className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl p-4 sm:p-12 border border-[#D8CBB8] dark:border-zinc-800 shadow-xs overflow-hidden">
         {/* Ad Slot 3: Article Top Smart Ad Banner (الثالث في أول المقالات) */}
@@ -695,7 +911,7 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
         />
         <div className="space-y-2 text-center sm:text-start flex-1">
           <span className="text-xs text-amber-800 dark:text-amber-400 font-bold uppercase tracking-wider">
-            {isAr ? 'عن كاتب المقال وصاحب المدونة' : 'About the Article Author & Blog Founder'}
+            {isAr ? 'عن المدير الفني ومستشار التشطيب المعماري' : 'About the Technical Director & Architectural Consultant'}
           </span>
           <h3 className="text-base font-bold text-zinc-900 dark:text-white">
             {settings.authorName}
@@ -854,12 +1070,12 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
           <Home className="w-6 h-6" />
         </div>
         <h3 className="text-xl sm:text-2xl font-black">
-          {isAr ? 'استكشف المزيد من أحدث مقالات وأخبار الديكور' : 'Explore More Decor & Paints Articles'}
+          {isAr ? 'استكشف المزيد من ملفات المواصفات والأدلة الهندسية' : 'Explore More Architectural Finishing Dossiers'}
         </h3>
         <p className="text-xs sm:text-sm text-stone-300 max-w-lg mx-auto leading-relaxed">
           {isAr
-            ? `تفضل بالرجوع إلى الصفحة الرئيسية لاستعراض كافة أقسام الدهانات وبديل الرخام وبديل الخشب بإشراف خبير التشطيبات «${settings.authorName || 'استاذ : سيد عوض'}».`
-            : 'Return to the home page to discover all articles, tips, and modern finishings guides.'}
+            ? `تفضل بالرجوع إلى واجهة استوديو الرياض المعماري لاستعراض كافة بنود التشطيب المتكامل بإشراف «${settings.authorName || 'استاذ : سيد عوض'}».`
+            : 'Return to Al-Riyadh Architectural Studio to browse all interior finishing technical specifications.'}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <button
@@ -868,7 +1084,7 @@ export const ArticleDetailView: React.FC<ArticleDetailViewProps> = ({
             className="px-6 py-3 rounded-2xl bg-gradient-to-r from-black via-zinc-700 to-black hover:via-zinc-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-black/30 border border-zinc-600/50 transition-all flex items-center gap-2 cursor-pointer"
           >
             <Home className="w-4 h-4" />
-            <span>{isAr ? 'العودة إلى الصفحة الرئيسية للموقع' : 'Back to Home Page'}</span>
+            <span>{isAr ? 'العودة إلى واجهة الاستوديو الرئيسية' : 'Back to Studio Home'}</span>
           </button>
         </div>
       </section>

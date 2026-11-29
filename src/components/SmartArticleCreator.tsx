@@ -49,6 +49,18 @@ import {
   getUniqueClientDecorReplacement,
 } from '../utils/clientImageCatalog';
 
+import {
+  ATELIER_FORMATS,
+  ATELIER_FINISHING_PHASES,
+  ATELIER_SPACE_TYPES,
+  ATELIER_BUDGET_TIERS,
+  ATELIER_DURATIONS,
+  ATELIER_COMPLEXITIES,
+  AtelierFormatId,
+  generateAtelierArticleId,
+  parseAtelierSpec,
+} from '../utils/atelierBlueprint';
+
 interface SmartArticleCreatorProps {
   settings: SiteSettings;
   onPublishArticle: (article: Article) => Promise<any> | void;
@@ -67,109 +79,69 @@ interface UploadedImageItem {
   matchedArticleTitle?: string;
 }
 
-// Preset samples in Decor & Paints to allow the user to test the feature in 1 click
+// Architectural Blueprint Presets for 1-click studio testing
 const SAMPLE_PRESETS: {
   label: string;
   topic: string;
   draftContent: string;
   focusKeyword: string;
+  formatId: AtelierFormatId;
+  finishingPhase: string;
+  spaceType: string;
+  budgetTier: string;
+  executionDuration: string;
+  complexityLevel: string;
+  materials: string[];
   images: { url: string; caption: string }[];
 }[] = [
   {
-    label: 'تجربة 1: ديكورات بديل الرخام وبديل الخشب لجدار الصالة',
-    topic: 'تنسيق جدار التلفزيون بديل الرخام وبديل الخشب مع شريط إضاءة مخفية ليد',
+    label: 'نموذج 1: ملف مواصفات تأسيس المحارة بالليزر وعزل الحمامات',
+    topic: 'البروتوكول الهندسي لتأسيس المحارة بالبؤج والأوتار وعزل الرطوبة قبل السيراميك والدهانات',
     draftContent:
-      'جدار التلفزيون في الصالة محتاج لمسة عصرية تدمج بين دفء الخشب وفخامة الرخام. استخدمنا لوح بديل رخام أبيض كلكتا مع شرائح بديل خشب رمادي دافئ على الجوانب وشريط ليد مخفي 3000K، مما أعطى اتساعاً وفخامة فندقية مبهرة.',
-    focusKeyword: 'بديل الرخام وبديل الخشب',
+      'نجهز شقة على الطوب الأحمر بمساحة 160م². المطلوب توثيق خطوات تأسيس السباكة واختبار الكبس، طرطشة المحارة بالمضافات البوليمرية، ضبط التربيع بميزان الليزر والبؤج والأوتار، ثم عزل الحمامات كيميائياً قبل البورسلين.',
+    focusKeyword: 'تأسيس المحارة والعزل المائي',
+    formatId: 'ARCHITECTURAL_BLUEPRINT',
+    finishingPhase: 'التأسيس الهندسي والمحارة والعزل',
+    spaceType: 'شقة سكنية عصرية',
+    budgetTier: 'قياسي متوازن',
+    executionDuration: '10 - 14 يوماً',
+    complexityLevel: 'تنفيذ هندسي متخصص',
+    materials: ['أسمنت بورتلاندي ومضافات SBR', 'شبك فايبر ميش للزوايا', 'عزل إيبوكسي أو أسمنتي مطاطي', 'زاوية فريسبيكو مجلفنة'],
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1000&q=80',
-        caption: 'تنسيق جدار الصالة الرئيسي باستخدام ألواح بديل الرخام وشرائح بديل الخشب مع إضاءة ليد بروفايل دافئة'
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80',
-        caption: 'تفاصيل الخطوط الرأسية لبديل الخشب وتأثيرها على رفع السقف البصري للغرفة'
+        url: 'https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?auto=format&fit=crop&w=1000&q=80',
+        caption: 'تجهيز وتأكيس الحوائط بميزان الليزر والبؤج والأوتار قبل بدء أعمال التغطية والتشطيب'
       },
       {
         url: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1000&q=80',
-        caption: 'تناغم دهان الجريج المائل للبيج مع ألوان الأثاث المودرن والإضاءة المخفية'
+        caption: 'النتيجة النهائية لاستقامة الجدران وانسياب الضوء بعد استلام المحارة بالليزر وتأسيس المعجون'
       }
     ]
   },
   {
-    label: 'تجربة 2: أحدث دهانات غرف النوم والدهان الديكوري المخملي',
-    topic: 'ألوان دهانات غرف النوم المودرن وتطبيق دهان القطيفة الديكوري لجدار السرير',
+    label: 'نموذج 2: دراسة تشطيب صالة بجبس بورد وإضاءة 3000K وتكسيات',
+    topic: 'منظومة تشطيب صالة استقبال متكاملة بالجبس بورد وإضاءة 3000K وتكسيات بديل الرخام والخشب',
     draftContent:
-      'غرفة النوم تحتاج ألواناً تشيع الاسترخاء والسكينة. اخترنا دهان أوف وايت ناعم مطفي للجدران الثلاثة مع جدار رئيسي خلف السرير مطبق بتقنية دهان القطيفة والشمواه بدرجة خضراء مريمية ناعمة تعكس الضوء برقة.',
-    focusKeyword: 'دهانات غرف نوم مودرن',
+      'تصميم وتنفيذ تشطيب متكامل لصالة 45م² يشمل سقف معلق جبس بورد بألواح خضراء مقاومة للرطوبة، مجاري ليد بروفايل 3000K، جدار محوري ببديل الرخام UV مع شرائح بديل خشب WPC، وأرضيات بورسلين كبير المقاس.',
+    focusKeyword: 'تشطيب صالة متكاملة جبس وإضاءة وتكسيات',
+    formatId: 'SPACE_TRANSFORMATION',
+    finishingPhase: 'الأسقف المعلقة والإضاءة المعمارية',
+    spaceType: 'صالة استقبال ومجالس',
+    budgetTier: 'فاخر VIP',
+    executionDuration: '3 - 4 أسابيع متكاملة',
+    complexityLevel: 'تنفيذ هندسي متخصص',
+    materials: ['ألواح جبس كناوف 12.5 مم', 'بروفايل ليد ألومنيوم 3000K', 'بديل رخام UV سماكة 3 مم', 'شرائح WPC وبورسلين ليزر 120×60'],
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1000&q=80',
-        caption: 'تناغم دهان الحوائط الهادئ في غرفة النوم مع المفروشات الطبيعية والإضاءة الهادئة'
+        url: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1000&q=80',
+        caption: 'تكامل السقف المعلق مع بيت النور المخفي وتوزيع سبوتات الإضاءة المضادة للوهج'
       },
       {
-        url: 'https://images.unsplash.com/photo-1615529182904-14819c35db37?auto=format&fit=crop&w=1000&q=80',
-        caption: 'تطبيق ملمس الدهان الديكوري الفاخر بنقشات ناعمة تضفي دفئاً وفخامة للجدار المميز'
+        url: 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80',
+        caption: 'دمج الجدار المحوري ببديل الخشب الرأسي والأرضيات العصرية وفق قاعدة التوزيع 60-30-10'
       }
     ]
   }
-];
-
-const CREATIVE_HUMAN_STYLES = [
-  {
-    id: 'STORYTELLING_SITE',
-    titleAr: 'سرد قصصي ومواقف من الموقع',
-    titleEn: 'Field Chronicles & Storytelling',
-    descAr: 'يبدأ بموقف واقعي حي ومعاينة شقة، حوار مباشر مع صاحب البيت، وحل المشكلات المعمارية بحرارة إنسانية.',
-    icon: '🎭',
-    badge: 'الأعلى تفاعلاً',
-    tonePrompt: 'سرد قصصي واقعي دافئ من قلب الموقع مع حوارات وتفاصيل ملموسة',
-  },
-  {
-    id: 'ARTISAN_INSIDER',
-    titleAr: 'أسرار المعلم وكشف حيل السوق',
-    titleEn: 'Master Artisan Trade Secrets',
-    descAr: 'كشف المستور بأمانة: كيف تكتشف المعجون المغشوش، متى يوفر المقاول على حسابك، وأسرار سكاكين المعجون.',
-    icon: '🔨',
-    badge: 'أسرار الصنعة',
-    tonePrompt: 'أسرار المعلم المحترف والصانع الخبير مع كشف حيل السوق والأمانة الهندسية',
-  },
-  {
-    id: 'SENSORY_QUIET_LUXURY',
-    titleAr: 'سيكولوجية الفخامة الهادئة وملمس الأسطح',
-    titleEn: 'Sensory Quiet Luxury',
-    descAr: 'وصف حسي للملمس (نعومة القطيفة، برودة الستوكو، دفء إضاءة 3000K، وانعكاس شمس العصر على الجريج).',
-    icon: '✨',
-    badge: 'فخامة هادئة',
-    tonePrompt: 'سيكولوجية الفخامة الهادئة وملمس الأسطح وانعكاسات الضوء الطبيعي والهدوء النفسي',
-  },
-  {
-    id: 'MYTH_BUSTING_CONSULTANCY',
-    titleAr: 'تفنيد الأوهام وأخطاء التشطيب',
-    titleEn: 'Myth-Busting Masterclass',
-    descAr: 'تصحيح مباشر لأخطاء شائعة (وهم أن الأبيض يوسع الغرفة دائماً، أو أن أي معجون ينفع للحمام).',
-    icon: '💡',
-    badge: 'تصحيح أخطاء',
-    tonePrompt: 'ماستركلاس استشاري صريح يفند الخرافات الشائعة بأدلة معمارية واقعية',
-  },
-  {
-    id: 'REAL_COST_VALUATION',
-    titleAr: 'حسابات التكلفة والجدوى بالمليم',
-    titleEn: 'Real Cost & Budget Valuation',
-    descAr: 'تكلفة المتر المربع بدقة لعام 2026، أين تستثمر بسخاء وأين توفر بذكاء لتشطيب شقة راقية بأفضل سعر.',
-    icon: '📊',
-    badge: 'أرقام حقيقية',
-    tonePrompt: 'دراسة جدوى وتكلفة واقعية بالأرقام والأسعار الدقيقة لعام 2026',
-  },
-  {
-    id: 'ARTISTIC_ALCHEMY',
-    titleAr: 'كيمياء الألوان وابتكارات 2026',
-    titleEn: 'Color & Texture Alchemy',
-    descAr: 'دمج الجير الصخري Limewash وبديل الرخام المضيء، واختيار أكواد الألوان الملكية الفريدة.',
-    icon: '🎨',
-    badge: 'ابتكارات 2026',
-    tonePrompt: 'كيمياء الألوان الفنية وتأثيرات الجير الصخري والرخام المضيء المبتكرة',
-  },
 ];
 
 export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
@@ -183,24 +155,37 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
   const [topic, setTopic] = useState('');
   const [draftContent, setDraftContent] = useState('');
   const [focusKeyword, setFocusKeyword] = useState('');
-  const [selectedCreativeStyle, setSelectedCreativeStyle] = useState('STORYTELLING_SITE');
-  const [tone, setTone] = useState('سرد قصصي واقعي دافئ من قلب الموقع مع حوارات وتفاصيل ملموسة');
-  const [targetWordCount, setTargetWordCount] = useState(1500); // Between 1,000 and 10,000 words
+  const [selectedCreativeStyle, setSelectedCreativeStyle] = useState<AtelierFormatId>('ARCHITECTURAL_BLUEPRINT');
+  const [tone, setTone] = useState(ATELIER_FORMATS[0].tonePrompt);
+  const [targetWordCount, setTargetWordCount] = useState(1500);
   const [language, setLanguage] = useState<'ar' | 'en'>(settings.language);
   const [locationAddress, setLocationAddress] = useState('');
   const [locationMapUrl, setLocationMapUrl] = useState('');
 
-  // Array of images where user adds caption under each image (repeatable for multiple images)
+  // Structured Atelier Blueprint Spec State
+  const [finishingPhase, setFinishingPhase] = useState<string>(ATELIER_FINISHING_PHASES[0].id);
+  const [spaceType, setSpaceType] = useState<string>(ATELIER_SPACE_TYPES[0]);
+  const [budgetTier, setBudgetTier] = useState<string>(ATELIER_BUDGET_TIERS[1]);
+  const [executionDuration, setExecutionDuration] = useState<string>(ATELIER_DURATIONS[1]);
+  const [complexityLevel, setComplexityLevel] = useState<string>(ATELIER_COMPLEXITIES[1]);
+  const [recommendedMaterials, setRecommendedMaterials] = useState<string[]>([
+    'سيلر بوليمري مقاوم للأملاح',
+    'ألياف الفايبر ميش للزوايا',
+    'إضاءة معمارية 3000K',
+  ]);
+  const [materialInput, setMaterialInput] = useState('');
+
+  // Array of images (optional: studio can also auto-allocate images when empty)
   const [images, setImages] = useState<UploadedImageItem[]>([
     {
       id: 'img-1',
       url: 'https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1000&q=80',
-      caption: 'تناسق درجات دهان الجدران في صالة الطعام مع الأثاث العصري والإضاءة المتوازنة',
+      caption: 'تنسيق فراغ استقبال معاصر يدمج الإضاءة السقفية الدافئة والأرضيات والدهانات المعمارية',
     },
     {
       id: 'img-2',
       url: 'https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1000&q=80',
-      caption: 'تطبيق التكسيات والدهانات الحديثة لإبراز التفاصيل المعمارية والاتساع البصري',
+      caption: 'تطبيق التكسيات المعمارية وعروق الرخام مع ضبط مناسيب الاستلام النهائي',
     },
   ]);
 
@@ -490,11 +475,32 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
     setImages((prev) => prev.filter((img) => img.id !== id));
   };
 
+  const handleAddMaterial = () => {
+    const clean = materialInput.trim();
+    if (clean && !recommendedMaterials.includes(clean)) {
+      setRecommendedMaterials((prev) => [...prev, clean].slice(0, 8));
+    }
+    setMaterialInput('');
+  };
+
+  const handleRemoveMaterial = (mat: string) => {
+    setRecommendedMaterials((prev) => prev.filter((m) => m !== mat));
+  };
+
   // Load preset sample
   const loadPreset = (preset: typeof SAMPLE_PRESETS[0]) => {
     setTopic(preset.topic);
     setDraftContent(preset.draftContent);
     setFocusKeyword(preset.focusKeyword);
+    setSelectedCreativeStyle(preset.formatId);
+    const fmt = ATELIER_FORMATS.find((f) => f.id === preset.formatId);
+    if (fmt) setTone(fmt.tonePrompt);
+    setFinishingPhase(preset.finishingPhase);
+    setSpaceType(preset.spaceType);
+    setBudgetTier(preset.budgetTier);
+    setExecutionDuration(preset.executionDuration);
+    setComplexityLevel(preset.complexityLevel);
+    setRecommendedMaterials(preset.materials);
     setImages(
       preset.images.map((item, idx) => ({
         id: `preset-${idx}-${Date.now()}`,
@@ -504,24 +510,15 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
     );
   };
 
-  // Generate with AI, auto-heal missing fields, ensure AdSense compliance, and publish directly
+  // Generate Atelier Blueprint v2 Dossier and publish directly
   const handleGenerateAndPublish = async () => {
-    if (images.length === 0) {
-      setErrorMsg(
-        isAr
-          ? 'يرجى رفع أو اختيار صورة واحدة على الأقل. لا يُشترط كتابة أي تفاصيل؛ سيتولى المساعد الذكي شرح الصور واستنباط العنوان والكلمات المفتاحية وكتابة المقال كاملاً (>1000 كلمة) ونشره فوراً في صفحات المدونة!'
-          : 'Please add at least one image. The AI assistant will analyze and publish automatically!'
-      );
-      return;
-    }
-
     setErrorMsg('');
     setGeneratedArticle(null);
     setIpProtectionNotice(null);
 
     // Zero-Duplicate Enforcement before generation (using returned fresh list, never stale closure)
     let activeImages = [...images];
-    if (strictZeroDuplicates) {
+    if (strictZeroDuplicates && activeImages.length > 0) {
       const dupCount = activeImages.filter((img) => duplicateStatusMap[img.url]?.isDuplicate).length;
       if (dupCount > 0) {
         setGenerationStep(isAr ? 'درع عدم تكرار الصور: استبدال تلقائي للصور المكررة بصور معمارية فريدة...' : 'Zero-Duplicate Shield: Auto-replacing duplicate images...');
@@ -530,24 +527,23 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
     }
 
     setIsGenerating(true);
-    setGenerationStep(isAr ? '1/4 تحليل الصور والشروحات وفحص معايير Google AdSense ومكافحة المحتوى النحيف...' : 'Analyzing images, captions & checking AdSense standards...');
+    setGenerationStep(isAr ? '1/4 تحليل معطيات المشروع والبند الهندسي وتجهيز بطاقة المواصفات...' : 'Analyzing project spec & engineering blueprint...');
 
     const stepTimers: ReturnType<typeof setTimeout>[] = [];
     try {
-      // Step feedback animation (tracked so they are always cleared when finished)
       stepTimers.push(
         setTimeout(() => {
-          setGenerationStep(isAr ? '2/4 صياغة المقال بأسلوب بشري جذاب، وتوليد العنوان والكلمات المفتاحية إن نسيتها...' : 'Crafting human tone, generating missing keywords & AdSense title...');
+          setGenerationStep(isAr ? '2/4 صياغة ملف المواصفات المعماري السبع-محاور ومصفوفة التكلفة...' : 'Drafting 7-section blueprint & cost matrix...');
         }, 1400)
       );
       stepTimers.push(
         setTimeout(() => {
-          setGenerationStep(isAr ? '3/4 تطبيق معايير السيو (SEO H2/H3)، قسم النصائح الهندسية، والأسئلة الشائعة (FAQ)...' : 'Structuring H2/H3 headings, engineer insights & FAQs...');
+          setGenerationStep(isAr ? '3/4 إدراج قائمة فحص الاستلام الهندسي والأخطاء التنفيذية الشائعة...' : 'Adding engineering QA checklist & field warnings...');
         }, 3000)
       );
       stepTimers.push(
         setTimeout(() => {
-          setGenerationStep(isAr ? '4/4 دمج الصور وشروحاتها وتهيئة مواضع الإعلانات ونشر المقال فوراً في المدونة...' : 'Weaving images, optimizing ad slots & publishing to live blog...');
+          setGenerationStep(isAr ? '4/4 توثيق الدليل ونشره في استوديو الرياض المعماري...' : 'Publishing blueprint dossier to studio...');
         }, 4800)
       );
 
@@ -567,24 +563,30 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
         locationPreference: locationAddress ? `${locationAddress} ${locationMapUrl}`.trim() : undefined,
         businessLocation: (settings as any)?.businessLocation || null,
         authorName: settings?.authorName || 'استاذ : سيد عوض',
+        finishingPhase,
+        spaceType,
+        budgetTier,
+        executionDuration,
+        complexityLevel,
+        recommendedMaterials,
       });
       const articleTitle =
-        data.title || (isAr ? 'أحدث أسرار تشطيبات الديكور ودهانات الحوائط العصرية لعام 2026' : 'Decor & Wall Paints Guide 2026');
+        data.title || (isAr ? `ملف مواصفات ${finishingPhase} — ${spaceType}` : 'Architectural Finishing Blueprint 2026');
 
       const newArticle: Article = {
-        id: 'smart-post-' + Date.now(),
+        id: generateAtelierArticleId('smart'),
         title: articleTitle,
         slug: sanitizeArticleSlug(data.slug || articleTitle),
-        excerpt: data.excerpt || (isAr ? 'مقال مصور متخصص في عالم الديكور والدهانات صاغه الذكاء الاصطناعي وفق أعلى معايير AdSense والسيو بأسلوب بشري راقٍ.' : 'A decor post synthesized with AdSense standards.'),
+        excerpt: data.excerpt || (isAr ? 'ملف مواصفات هندسي متكامل يتضمن الخامات المعتمدة، تسلسل التنفيذ، ومصفوفة التكلفة وقائمة الاستلام.' : 'Comprehensive architectural finishing blueprint dossier.'),
         content: data.content || '',
         featuredImage: data.featuredImage || activeImages[0]?.url || 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80',
         author: {
           name: settings?.authorName || 'استاذ : سيد عوض',
           avatar: settings?.authorAvatar || '',
-          role: isAr ? 'صاحب الموقع واستشاري الديكور والتشطيبات' : 'Decor & Paints Consultant',
+          role: isAr ? 'المدير الفني ومستشار التشطيب المعماري المتكامل' : 'Technical Director & Finishing Consultant',
         },
-        category: data.category || (isAr ? 'دهانات وديكورات داخلية' : 'Interior Decor & Paints'),
-        tags: data.tags || ['دهانات حوائط', 'سيو', 'بديل رخام وخشب', 'تشطيبات فاخرة', 'الرياض للتشطيب والدهانات'],
+        category: data.category || finishingPhase || (isAr ? 'التأسيس الهندسي والمحارة والعزل' : 'Architectural Finishing'),
+        tags: data.tags || [finishingPhase, spaceType, 'كود التشطيب', 'استوديو الرياض المعماري'],
         publishedAt: new Date().toISOString(),
         readingTime: data.readingTime || Math.max(5, Math.round(targetWordCount / 200)),
         views: 1,
@@ -593,9 +595,9 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
         status: 'published',
         seoScore: data.seoScore || 98,
         humanToneScore: data.humanToneScore || 99,
-        focusKeyword: data.focusKeyword || focusKeyword || topic || (isAr ? 'دهانات وديكورات الحوائط الحديثة' : 'Modern Interior Decor'),
+        focusKeyword: data.focusKeyword || focusKeyword || topic || finishingPhase,
         metaDescription: data.metaDescription || data.excerpt || '',
-        secondaryKeywords: data.secondaryKeywords || ['دهانات غرف النوم', 'ديكورات الصالونات', 'تنسيق ألوان الجدران'],
+        secondaryKeywords: data.secondaryKeywords || [spaceType, budgetTier, executionDuration],
         rewrittenByAi: true,
         adSenseCompliant: true,
         googleMapsLocation: data.googleMapsLocation || (locationAddress ? {
@@ -671,7 +673,7 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-16">
-      {/* Title Header with AdSense Badge */}
+      {/* Title Header with Atelier Blueprint v2 Badge */}
       <div className="bg-gradient-to-r from-black via-zinc-800 to-black text-white rounded-3xl p-6 sm:p-10 shadow-lg relative overflow-hidden border border-zinc-700">
         <div className="absolute top-0 end-0 -mt-10 -me-10 w-60 h-60 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -679,32 +681,32 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-800 text-stone-200 text-xs font-semibold border border-zinc-600">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>{isAr ? 'صانع المقالات الذكي بالذكاء الاصطناعي' : 'Smart AI Article Studio'}</span>
+              <span>{isAr ? 'استوديو النشر المعماري الذكي (Atelier Blueprint v2)' : 'Smart Architectural Blueprint Studio v2'}</span>
             </div>
 
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-400/30">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{isAr ? 'مدعوم بمعايير Google AdSense و SEO' : 'Google AdSense & SEO Ready'}</span>
+              <span>{isAr ? 'نسق ملف المواصفات الهندسي 7 محاور' : '7-Section Architectural Dossier'}</span>
             </div>
           </div>
 
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-snug">
             {isAr
-              ? 'ارفع صورك وأضف شرحاً بسيطاً أسفل كل منها، ودع الذكاء الاصطناعي ينشئ مقالاً احترافياً متوافقاً مع أدسنس!'
-              : 'Upload Photos & Add Simple Captions: AI Crafts a Professional AdSense-Compliant Post!'}
+              ? 'أنشئ ملف مواصفات هندسي متكامل للتشطيب الداخلي (من التأسيس حتى الاستلام) بضغطة واحدة!'
+              : 'Generate Complete Architectural Interior Finishing Blueprints in 1 Click!'}
           </h1>
 
           <p className="text-stone-300 text-xs sm:text-sm max-w-3xl leading-relaxed">
             {isAr
-              ? 'ميزة حصرية لموقع الرياض: ارفع صورة واكتب شرحاً بسيطاً أسفلها، ويمكنك تكرار الأمر لعدة صور. في حال نسيت العنوان أو الكلمات المفتاحية أو لم تكتب مسودة، أو كانت مسودتك غير مناسبة للنشر، يقوم الذكاء الاصطناعي بتهيئة المقال واستنباط الكلمات وصياغته بطريقة احترافية متوافقة 100% مع معايير Google AdSense ونشره فوراً في الموقع.'
-              : 'Upload images with simple captions (repeat for multiple photos). Even if you forget keywords, title, or draft, AI auto-generates everything and formats it to Google AdSense standards.'}
+              ? 'النسق الجديد لاستوديو الرياض المعماري: حدد المرحلة الهندسية ونوع الفراغ وفئة الميزانية وأضف صورك (أو اترك الاستوديو يختارها تلقائياً)، ليقوم المساعد بإنشاء ملف فني شامل يتضمن جدول التكلفة وقائمة فحص الاستلام والتنبيهات الهندسية ونشره فوراً.'
+              : 'Select finishing phase, space type, budget tier, and optional site photos to publish a structured architectural spec dossier with cost matrix and QA checklist.'}
           </p>
 
           {/* Quick Presets for 1-Click Testing */}
           <div className="pt-3 flex flex-wrap items-center gap-2">
             <span className="text-xs text-stone-300 font-medium flex items-center gap-1.5">
               <Flame className="w-3.5 h-3.5 text-amber-400" />
-              <span>{isAr ? 'نماذج جاهزة للاختبار السريع بنقرة واحدة:' : '1-click quick demo samples:'}</span>
+              <span>{isAr ? 'قوالب معمارية جاهزة للاختبار الفوري:' : '1-click architectural presets:'}</span>
             </span>
             {SAMPLE_PRESETS.map((preset, idx) => (
               <button
@@ -1224,24 +1226,163 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
               />
             </div>
 
-            {/* Creative Human Writing Mode & Anti-Robotic Unit */}
+            {/* Blueprint Metadata & Architectural Spec Panel */}
+            <div className="space-y-4 md:col-span-2 p-4 sm:p-5 rounded-2xl bg-[#EADFD0] dark:bg-zinc-800/80 border border-[#D8CBB8] dark:border-zinc-700 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <label className="text-xs sm:text-sm font-black text-zinc-900 dark:text-white">
+                    {isAr ? 'بطاقة المواصفات الهندسية للبند (Blueprint Spec Metadata):' : 'Architectural Spec Metadata:'}
+                  </label>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-zinc-900 text-amber-300 text-[10px] font-bold">
+                  {isAr ? 'تُعرض تلقائياً كبطاقة مواصفات أعلى الدليل' : 'Rendered as Spec Sheet Card'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                    {isAr ? 'مرحلة التشطيب الهندسية:' : 'Finishing Phase:'}
+                  </label>
+                  <select
+                    value={finishingPhase}
+                    onChange={(e) => setFinishingPhase(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_FINISHING_PHASES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.icon} {p.labelAr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                    {isAr ? 'نوع الفراغ المعماري:' : 'Space Type:'}
+                  </label>
+                  <select
+                    value={spaceType}
+                    onChange={(e) => setSpaceType(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_SPACE_TYPES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                    {isAr ? 'فئة الميزانية والخامات:' : 'Budget Tier:'}
+                  </label>
+                  <select
+                    value={budgetTier}
+                    onChange={(e) => setBudgetTier(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_BUDGET_TIERS.map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                    {isAr ? 'المدة التنفيذية المقدّرة:' : 'Estimated Duration:'}
+                  </label>
+                  <select
+                    value={executionDuration}
+                    onChange={(e) => setExecutionDuration(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_DURATIONS.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300">
+                    {isAr ? 'مستوى التعقيد الفني للتنفيذ:' : 'Execution Complexity:'}
+                  </label>
+                  <select
+                    value={complexityLevel}
+                    onChange={(e) => setComplexityLevel(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-xl bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  >
+                    {ATELIER_COMPLEXITIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Recommended Materials Chips */}
+              <div className="space-y-2 pt-2 border-t border-[#D8CBB8] dark:border-zinc-700">
+                <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 block">
+                  {isAr ? 'الخامات والمواصفات المعتمدة في هذا البند:' : 'Recommended Materials & Codes:'}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={materialInput}
+                    onChange={(e) => setMaterialInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddMaterial();
+                      }
+                    }}
+                    placeholder={isAr ? 'أضف خامة أو كود (مثال: سيلر مائي، كلبسات 1.5 مم)...' : 'Add material or spec...'}
+                    className="flex-1 text-xs p-2.5 rounded-xl bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddMaterial}
+                    className="px-3.5 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-bold hover:bg-zinc-700 transition-colors cursor-pointer"
+                  >
+                    {isAr ? 'إضافة' : 'Add'}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {recommendedMaterials.map((mat) => (
+                    <span
+                      key={mat}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-[11px] font-semibold text-zinc-900 dark:text-stone-200"
+                    >
+                      <span>{mat}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMaterial(mat)}
+                        className="text-stone-500 hover:text-rose-600 font-bold"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 6 Architectural Blueprint Formats */}
             <div className="space-y-3 md:col-span-2 p-4 rounded-2xl bg-[#EADFD0] dark:bg-zinc-800/80 border border-[#D8CBB8] dark:border-zinc-700 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
                   <label className="text-xs sm:text-sm font-black text-zinc-900 dark:text-white">
-                    {isAr ? 'الأسلوب البشري الإبداعي ومكافحة النمطية:' : 'Creative Human Writing Style (Anti-Cliché):'}
+                    {isAr ? 'نسق النشر المعماري والهندسي المعتمد (6 أنساق):' : 'Architectural Publishing Format (6 Blueprints):'}
                   </label>
                 </div>
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold border border-emerald-500/20">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'أسلوب بشري 100% - محظور العبارات الروبوتية' : '100% Human - AI Clichés Banned'}</span>
+                  <span>{isAr ? 'هيكل 7 محاور + جدول تكلفة + فحص استلام' : '7-Section + BOQ Table + QA Checklist'}</span>
                 </div>
               </div>
 
-              {/* 6 Interactive Style Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-                {CREATIVE_HUMAN_STYLES.map((st) => {
+                {ATELIER_FORMATS.map((st) => {
                   const isSelected = selectedCreativeStyle === st.id;
                   return (
                     <button
@@ -1264,7 +1405,7 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
                             ? 'bg-gradient-to-r from-black via-zinc-700 to-black text-white'
                             : 'bg-[#EADFD0] dark:bg-zinc-800 text-stone-700 dark:text-stone-400'
                         }`}>
-                          {st.badge}
+                          {st.badgeAr}
                         </span>
                       </div>
                       <div className="space-y-0.5">
@@ -1278,16 +1419,6 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
                     </button>
                   );
                 })}
-              </div>
-
-              {/* Anti-Cliché Notice */}
-              <div className="text-[11px] text-stone-700 dark:text-stone-300 bg-[#F8F2E9] dark:bg-zinc-900/80 p-2.5 rounded-xl border border-[#D8CBB8] dark:border-zinc-800 flex items-start gap-2">
-                <span className="text-rose-500 font-bold shrink-0">🚫 خوارزمية الحظر:</span>
-                <span>
-                  {isAr
-                    ? 'يتم تجريد المقال تلقائياً من أي عبارات نمطية مثل ("في عالم الديكور.."، "حجر الزاوية.."، "في هذا المقال سنتعرف على..") وتوليد سرد بشري دافئ وممتع مستوحى من وقائع المواقع الحقيقية.'
-                    : 'Robotic formulas and stereotypical intros are strictly eradicated in favor of authentic site chronicles.'}
-                </span>
               </div>
             </div>
 
@@ -1377,38 +1508,40 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
           <div className="space-y-1">
             <div className="text-xs font-bold text-zinc-900 dark:text-stone-200 flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              <span>{isAr ? 'جاهز للتوليد والتهيئة والنشر المباشر في الموقع' : 'Ready to Synthesize & Publish'}</span>
+              <span>{isAr ? 'جاهز لتوليد ملف المواصفات الهندسي والنشر المباشر' : 'Ready to Synthesize & Publish Spec Dossier'}</span>
             </div>
             <p className="text-xs text-stone-600 dark:text-stone-400">
               {isAr
-                ? `سيقوم الذكاء الاصطناعي باستقراء الصور (${images.length}) وتهيئة المقال كاملاً وفق معايير أدسنس ونشره فوراً.`
-                : `AI will process ${images.length} images, prepare an AdSense article, and publish immediately.`}
+                ? `المرحلة: «${finishingPhase}» • ${spaceType} • ${images.length > 0 ? `${images.length} صور مرفقة` : 'اختيار صور معمارية تلقائياً'}`
+                : `Phase: ${finishingPhase} • ${spaceType} • ${images.length > 0 ? `${images.length} images` : 'auto-selected photos'}`}
             </p>
           </div>
 
           <button
             type="button"
             onClick={handleGenerateAndPublish}
-            disabled={isGenerating || images.length === 0}
+            disabled={isGenerating}
             className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-black via-zinc-700 to-black hover:via-zinc-600 text-white font-black text-sm sm:text-base shadow-xl shadow-black/25 border border-zinc-600 flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all transform active:scale-95 cursor-pointer"
           >
             {isGenerating ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin" />
-                <span>{generationStep || (isAr ? 'جارِ شرح الصور وتوليد ونشر المقال بالذكاء الاصطناعي...' : 'Explaining Images & Publishing...')}</span>
+                <span>{generationStep || (isAr ? 'جارِ بناء ملف المواصفات ونشره في الاستوديو...' : 'Building Blueprint & Publishing...')}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-5 h-5 text-amber-300" />
-                <span>{isAr ? '✨ شرح الصور بالذكاء الاصطناعي وإنشاء ونشر المقال فوراً في الموقع' : 'Auto-Explain Images & Publish Post'}</span>
+                <span>{isAr ? '✨ توليد ملف المواصفات المعماري ونشره فوراً' : 'Generate Architectural Blueprint & Publish'}</span>
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Result Card: Published Successfully with SEO & AdSense Analytics */}
-      {generatedArticle && (
+      {/* Result Card: Published Successfully with Atelier Spec & SEO Analytics */}
+      {generatedArticle && (() => {
+        const parsedSpec = parseAtelierSpec(generatedArticle.content);
+        return (
         <div className="bg-[#EADFD0] dark:bg-emerald-950/30 rounded-3xl p-6 sm:p-8 border border-emerald-500/40 dark:border-emerald-800 shadow-lg space-y-6 animate-in fade-in duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D8CBB8] dark:border-emerald-800 pb-4">
             <div className="flex items-center gap-3">
@@ -1418,14 +1551,14 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
-                    {isAr ? 'تم النشر في صفحات الموقع' : 'Live on Site'}
+                    {isAr ? 'تم النشر في استوديو الرياض' : 'Live in Studio'}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-zinc-800 text-white text-[10px] font-bold">
-                    {isAr ? 'معايير AdSense مكتملة (>1000 كلمة)' : 'AdSense Compliant (>1,000 words)'}
+                    {isAr ? 'نسق ملف المواصفات الهندسية v2' : 'Atelier Blueprint v2'}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-black text-amber-300 text-[10px] font-bold flex items-center gap-1 shadow-2xs">
                     <Sparkles className="w-3 h-3 text-amber-300" />
-                    <span>{isAr ? 'أسلوب بشري إبداعي غير نمطي' : 'Dynamic Human Tone'}</span>
+                    <span>{isAr ? 'بنية معمارية احترافية' : 'Architectural Format'}</span>
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-zinc-700 text-white text-[10px] font-bold flex items-center gap-1 shadow-2xs">
                     <ShieldCheck className="w-3 h-3 text-emerald-300" />
@@ -1435,6 +1568,22 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
                 <h3 className="font-black text-base sm:text-xl text-zinc-900 dark:text-emerald-200">
                   "{generatedArticle.title}"
                 </h3>
+                {parsedSpec && (
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2 text-[11px]">
+                    <span className="px-2 py-0.5 rounded-md bg-zinc-900 text-amber-300 font-bold">
+                      {parsedSpec.phase}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-800 dark:text-stone-200 font-semibold">
+                      {parsedSpec.spaceType}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-800 dark:text-stone-200 font-semibold">
+                      {parsedSpec.budgetTier}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-800 dark:text-stone-200 font-semibold">
+                      {parsedSpec.duration}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1445,7 +1594,7 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
                 className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Eye className="w-4 h-4" />
-                <span>{isAr ? '👁️ مشاهدة المقال في صفحة نشر المقال' : 'View Post'}</span>
+                <span>{isAr ? '👁️ عرض ملف المواصفات في الواجهة' : 'View Spec Dossier'}</span>
               </button>
 
               <button
@@ -1454,7 +1603,7 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
                 className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-black via-zinc-700 to-black hover:via-zinc-600 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Bot className="w-4 h-4" />
-                <span>{isAr ? 'نشر الرابط بالسوشيال ميديا' : 'Social Broadcast'}</span>
+                <span>{isAr ? 'مشاركة الرابط بالسوشيال ميديا' : 'Social Broadcast'}</span>
               </button>
             </div>
           </div>
@@ -1508,12 +1657,13 @@ export const SmartArticleCreator: React.FC<SmartArticleCreatorProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-stone-600 dark:text-stone-400">
-                {isAr ? 'توجيهات واقعية واستشارات من صاحب الموقع' : 'Practical engineering insights'}
+                {isAr ? 'توجيهات واقعية واستشارات من المدير الفني والمستشار المعماري' : 'Practical engineering insights'}
               </p>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Social Media Broadcast Modal */}
       {isBroadcastOpen && generatedArticle && (

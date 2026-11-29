@@ -31,7 +31,16 @@ import { hammingDistance } from '../utils/imageHasher.ts';
 // ----------------------------------------------------
 // RESILIENT IN-MEMORY CACHE (Always keeps articles accessible)
 // ----------------------------------------------------
-const ARTICLES_CACHE_FILE = '/tmp/alpha_memory_articles.json';
+const ARTICLES_CACHE_FILE = '/tmp/riyadh_atelier_articles_v4.json';
+const LEGACY_ARTICLES_CACHE_FILE = '/tmp/alpha_memory_articles.json';
+
+try {
+  if (fs.existsSync(LEGACY_ARTICLES_CACHE_FILE)) {
+    fs.unlinkSync(LEGACY_ARTICLES_CACHE_FILE);
+  }
+} catch {
+  // ignore
+}
 
 const memoryArticles: any[] = INITIAL_ARTICLES.map((art) => ({
   id: art.id,
@@ -42,15 +51,15 @@ const memoryArticles: any[] = INITIAL_ARTICLES.map((art) => ({
   featuredImage: art.featuredImage,
   author: art.author || {
     name: 'استاذ : سيد عوض',
-    role: 'صاحب الموقع وخبير التشطيب الداخلي والدهانات',
+    role: 'المدير الفني ومستشار التشطيب المعماري',
     avatar: '',
   },
   category: art.category,
   tags: art.tags || [],
   imageCaptions: art.imageCaptions || [],
   readingTime: art.readingTime || 6,
-  views: art.views || 100,
-  likes: art.likes || 10,
+  views: art.views || 0,
+  likes: art.likes || 0,
   comments: art.comments || [],
   status: 'published',
   isAutoPublished: !!art.isAutoPublished,
@@ -72,13 +81,9 @@ function loadMemoryArticlesFromFile() {
       const raw = fs.readFileSync(ARTICLES_CACHE_FILE, 'utf-8');
       const data = JSON.parse(raw);
       if (Array.isArray(data)) {
+        memoryArticles.length = 0;
         for (const item of data) {
-          const idx = memoryArticles.findIndex((m) => m.id === item.id);
-          if (idx >= 0) {
-            memoryArticles[idx] = item;
-          } else {
-            memoryArticles.push(item);
-          }
+          memoryArticles.push(item);
         }
       }
     }
@@ -228,29 +233,18 @@ export async function seedInitialDataIfEmpty() {
       });
     }
 
-    // 3. Ensure baseline decor articles are populated (onConflictDoNothing)
-    for (const art of INITIAL_ARTICLES) {
-      await db.insert(articles).values({
-        id: art.id,
-        title: art.title,
-        slug: art.slug,
-        excerpt: art.excerpt,
-        content: art.content,
-        featuredImage: art.featuredImage,
-        authorName: art.author?.name || 'استاذ : سيد عوض',
-        authorRole: art.author?.role || 'صاحب الموقع وخبير التشطيب الداخلي والدهانات',
-        category: art.category,
-        tags: art.tags || [],
-        imageCaptions: art.imageCaptions || [],
-        readingTime: art.readingTime || 6,
-        views: art.views || 100,
-        likes: art.likes || 10,
-        comments: art.comments || [],
-        status: 'published',
-        isAutoPublished: !!art.isAutoPublished,
-        adSenseCompliant: true,
-        publishedAt: new Date(art.publishedAt || Date.now()),
+    // 3. One-time purge of legacy pre-reset articles when transitioning to Atelier Blueprint v2
+    const existingResetFlag = await db.select().from(settings).where(eq(settings.key, 'atelier_v2_purged'));
+    if (existingResetFlag.length === 0) {
+      await db.delete(imageUsageLogs).catch(() => {});
+      await db.delete(socialDispatchLogs).catch(() => {});
+      await db.delete(articles).catch(() => {});
+      await db.insert(settings).values({
+        key: 'atelier_v2_purged',
+        data: { purgedAt: new Date().toISOString(), version: 'v2-atelier' },
       }).onConflictDoNothing();
+      // Also update main_settings to new studio persona defaults if present
+      await db.update(settings).set({ data: INITIAL_SETTINGS }).where(eq(settings.key, 'main_settings')).catch(() => {});
     }
 
     // 4. Seed social channels if empty
@@ -301,7 +295,7 @@ export async function getDbArticles(options: GetArticlesOptions = { statusFilter
 
       const rows = await query.orderBy(desc(articles.publishedAt));
 
-      if (rows && rows.length > 0) {
+      if (rows) {
         const dbList = rows.map((r) => ({
           id: r.id,
           title: r.title,
@@ -311,7 +305,7 @@ export async function getDbArticles(options: GetArticlesOptions = { statusFilter
           featuredImage: r.featuredImage,
           author: {
             name: r.authorName,
-            role: r.authorRole || 'استشاري الديكور والدهانات',
+            role: r.authorRole || 'المدير الفني ومستشار التشطيب المعماري',
             avatar: '',
           },
           category: r.category,
@@ -327,13 +321,18 @@ export async function getDbArticles(options: GetArticlesOptions = { statusFilter
           publishedAt: r.publishedAt ? r.publishedAt.toISOString() : new Date().toISOString(),
         }));
 
-        // Synchronize in-memory cache
-        for (const item of dbList) {
-          const idx = memoryArticles.findIndex((m) => m.id === item.id);
-          if (idx >= 0) {
-            memoryArticles[idx] = item;
-          } else {
-            memoryArticles.push(item);
+        // Synchronize in-memory cache cleanly with authoritative DB result
+        if (filter === 'all') {
+          memoryArticles.length = 0;
+          memoryArticles.push(...dbList);
+        } else {
+          for (const item of dbList) {
+            const idx = memoryArticles.findIndex((m) => m.id === item.id);
+            if (idx >= 0) {
+              memoryArticles[idx] = item;
+            } else {
+              memoryArticles.push(item);
+            }
           }
         }
         return dbList;
@@ -354,7 +353,7 @@ export async function getDbArticles(options: GetArticlesOptions = { statusFilter
 }
 
 export async function createDbArticle(articleData: any) {
-  const id = articleData.id || 'post-' + Date.now();
+  const id = articleData.id || 'atelier-' + Date.now();
   const resolvedStatus: 'published' | 'draft' = articleData.status === 'draft' ? 'draft' : 'published';
   let slug = sanitizeArticleSlug(articleData.slug || articleData.title || 'decor-post');
 
@@ -755,6 +754,22 @@ export async function deleteDbArticle(id: string) {
       await db.delete(articles).where(eq(articles.id, id));
     } catch {
       // Memory deletion succeeded
+    }
+  }
+  return true;
+}
+
+export async function deleteAllDbArticles() {
+  memoryArticles.length = 0;
+  syncMemoryArticlesToFile();
+
+  if (await isDbReachable()) {
+    try {
+      await db.delete(imageUsageLogs).catch(() => {});
+      await db.delete(socialDispatchLogs).catch(() => {});
+      await db.delete(articles);
+    } catch {
+      // Memory purge succeeded
     }
   }
   return true;

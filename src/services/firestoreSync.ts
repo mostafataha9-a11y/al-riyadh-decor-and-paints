@@ -20,6 +20,7 @@ import {
 import firebaseConfig from '../../firebase-applet-config.json';
 import { Article, Comment, SiteSettings } from '../types/blog';
 import { sha256Hex } from '../utils/apiAuth';
+import { isLegacyPreResetArticle } from '../utils/atelierBlueprint';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -180,17 +181,17 @@ function buildFirestoreArticlePayload(article: Article) {
 
   const payload: Record<string, any> = {
     id: safeId,
-    title: clampString(article.title, 300, 'مقال جديد في الديكور والدهانات'),
+    title: clampString(article.title, 300, 'دليل مواصفات تشطيب معماري جديد'),
     slug: clampString(article.slug || safeId, 300, safeId),
     excerpt: clampString(article.excerpt, 1000, ''),
-    content: safeContent || clampString(article.title, 300, 'مقال ديكور'),
+    content: safeContent || clampString(article.title, 300, 'ملف مواصفات تشطيب داخلي'),
     featuredImage: safeFeatured,
     author: {
       name: clampString(article.author?.name, 120, 'استاذ : سيد عوض'),
       avatar: clampString(article.author?.avatar, 1000, ''),
-      role: clampString(article.author?.role, 120, 'صاحب الموقع وخبير التشطيب الداخلي والدهانات'),
+      role: clampString(article.author?.role, 120, 'المدير الفني ومستشار التشطيب المعماري'),
     },
-    category: clampString(article.category, 120, 'الدهانات الحديثة'),
+    category: clampString(article.category, 120, 'التأسيس الهندسي والمحارة والعزل'),
     tags: sanitizeStringArray(article.tags, 20, 60),
     publishedAt: clampString(
       article.publishedAt,
@@ -246,9 +247,9 @@ function hydrateArticleFromDoc(docId: string, data: Record<string, any>, comment
     author: {
       name: String(data.author?.name || 'استاذ : سيد عوض'),
       avatar: String(data.author?.avatar || ''),
-      role: String(data.author?.role || 'صاحب الموقع وخبير التشطيب الداخلي والدهانات'),
+      role: String(data.author?.role || 'المدير الفني ومستشار التشطيب المعماري'),
     },
-    category: String(data.category || 'الدهانات الحديثة'),
+    category: String(data.category || 'التأسيس الهندسي والمحارة والعزل'),
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     publishedAt: String(data.publishedAt || new Date().toISOString().split('T')[0]),
     readingTime: Number(data.readingTime) || 5,
@@ -295,7 +296,7 @@ export async function fetchPublishedArticlesFromFirestore(): Promise<Article[]> 
     );
 
     items.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
-    return items;
+    return items.filter((art) => !isLegacyPreResetArticle(art));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -363,6 +364,44 @@ export async function deleteArticleFromFirestore(articleId: string): Promise<boo
     batch.delete(doc(db, 'articles', safeId));
     await batch.commit();
     return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function purgeArticlesFromFirestore(options: { onlyLegacy?: boolean } = {}): Promise<number> {
+  const proof = getStoredOwnerGateProof();
+  if (!proof) return 0;
+
+  const onlyLegacy = Boolean(options.onlyLegacy);
+  const path = 'articles';
+  try {
+    const q = query(collection(db, path), where('status', '==', 'published'), limit(200));
+    const snap = await getDocs(q);
+    if (snap.empty) return 0;
+
+    const docsToDelete = snap.docs.filter((docSnap) => {
+      if (!onlyLegacy) return true;
+      const d = docSnap.data() as Record<string, any>;
+      return isLegacyPreResetArticle({
+        id: String(d.id || docSnap.id),
+        content: String(d.content || ''),
+        publishedAt: String(d.publishedAt || ''),
+      });
+    });
+
+    if (docsToDelete.length === 0) return 0;
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'adminSessions', 'gate'), {
+      proof,
+      ts: serverTimestamp(),
+    });
+    for (const d of docsToDelete) {
+      batch.delete(doc(db, 'articles', d.id));
+    }
+    await batch.commit();
+    return docsToDelete.length;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -478,8 +517,8 @@ export async function savePublicSettingsToFirestore(settings: SiteSettings): Pro
   const path = 'siteSettings/public';
   try {
     const payload: Record<string, any> = {
-      blogName: clampString(settings.blogName, 200, 'الرياض'),
-      blogNameEn: clampString(settings.blogNameEn, 200, 'Al-Riyadh Decor & Paints'),
+      blogName: clampString(settings.blogName, 200, 'استوديو الرياض المعماري'),
+      blogNameEn: clampString(settings.blogNameEn, 200, 'Al-Riyadh Architectural Studio'),
       tagline: clampString(settings.tagline, 500, ''),
       taglineEn: clampString(settings.taglineEn, 500, ''),
       authorName: clampString(settings.authorName, 120, 'استاذ : سيد عوض'),

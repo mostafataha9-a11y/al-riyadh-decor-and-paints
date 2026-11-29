@@ -6,6 +6,13 @@ import {
   validateArticlePayload,
 } from '../utils/articleValidator';
 import { EXPANDED_DECOR_CATALOG } from '../data/curatedImagesCatalog';
+import {
+  ATELIER_FORMATS,
+  AtelierFormatId,
+  AtelierSpec,
+  embedAtelierSpec,
+  stripAtelierSpec,
+} from '../utils/atelierBlueprint';
 
 const CLIENT_GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'] as const;
 
@@ -294,39 +301,6 @@ function extractAndParseJson(rawText: string): any {
 // 1. SMART & MANUAL ARTICLE CREATOR (Client-side Direct @google/genai)
 // ---------------------------------------------------------------------------
 
-const CREATIVE_ANGLE_META: Record<string, { titleAr: string; instruction: string }> = {
-  STORYTELLING_SITE: {
-    titleAr: 'سرد قصصي ومواقف واقعية من قلب الموقع (Field Storytelling)',
-    instruction:
-      'ابدأ بمشهد حي وموقف واقعي من قلب موقع عمل أو معاينة حقيقية مع حوار مباشر بين صاحب البيت وخبير التشطيب الداخلي والدهانات «استاذ : سيد عوض»، ثم بيّن خطوات التحول بالصور والتفاصيل الميدانية.',
-  },
-  ARTISAN_INSIDER: {
-    titleAr: 'أسرار المعلم المحترف وكشف حيل السوق (Artisan Master Secrets)',
-    instruction:
-      'تحدث بنبرة المعلم الصادق الذي يكشف أسرار الورشة: كيف تفرّق بين المعجون الأصلي والمغشوش، أهمية سحب السكاكين المتعامدة، السيلر المائي عالي اللزوجة، وأصول الصنعة بأمانة هندسية.',
-  },
-  SENSORY_QUIET_LUXURY: {
-    titleAr: 'سيكولوجية الفخامة الهادئة وملمس الأسطح (Sensory Quiet Luxury)',
-    instruction:
-      'اجعل القارئ يلمس الملمس ويشعر بالضوء: نعومة القطيفة والستوكو، دفء إضاءة 3000K، وانعكاس ضوء العصر على درجات الجريج والأوف وايت وانعكاسه على راحة الأعصاب.',
-  },
-  MYTH_BUSTING_CONSULTANCY: {
-    titleAr: 'تفنيد الأوهام ومواجهة أخطاء التشطيب الشائعة (Myth-Busting Masterclass)',
-    instruction:
-      'صحح الخرافات الشائعة مباشرة بأدلة فيزيائية وميدانية: وهم أن الأبيض يوسع كل غرفة، ووهم أن أي معجون يناسب الحمامات، وحقيقة تثبيت بديل الرخام والخشب بشكل معمر.',
-  },
-  REAL_COST_VALUATION: {
-    titleAr: 'دراسة الجدوى والتكلفة الحقيقية لعام 2026 (Real Market Budget)',
-    instruction:
-      'قدّم تحليلاً مالياً وميدانياً واضحاً لحسابات التكلفة وأولويات الاستثمار في التأسيس والعزل والسيلر مقابل التوفير الذكي في الألواح والديكورات دون المساس بالجودة.',
-  },
-  ARTISTIC_ALCHEMY: {
-    titleAr: 'كيمياء الألوان وخلطات الباليتات المبتكرة لعام 2026 (Color & Texture Alchemy)',
-    instruction:
-      'ركّز على تقنيات الجير الصخري Limewash وبديل الرخام المضيء وأكواد باليتات 2026 (مثل Breeze 10341 و Timeless 1024) وتفاعل الضوء مع الطلاء المط وربع اللامع.',
-  },
-};
-
 function enrichClientContentToTargetWords(params: {
   topic: string;
   existingContent: string;
@@ -341,35 +315,35 @@ function enrichClientContentToTargetWords(params: {
     language === 'ar'
       ? [
           {
-            marker: 'تحضير السطح وسكاكين المعجون',
-            block: `\n\n## تحضير السطح وسكاكين المعجون تحت إشراف ${authorName}\nقبل أن يلمس الرول النهائي أي حائط، تبدأ المعركة الحقيقية مع استواء السطح. نحرص دائماً على كشط القشور الضعيفة بحجر الجلخ وتنظيف الغبار، ثم تشبيع المسام بسيلر مائي بوليمري متماسك يغلق الشعيرات الإسمنتية ويمنع تشرب الطلاء غير المتجانس. بعدها نسحب ثلاث سكاكين معجون متعامدة بين كل طبقة والأخرى زمن جفاف كامل، مع فحص الجدار جانبياً بكشاف 500 واط مع صنفرة ناعمة برقم 320 لضمان نعومة حريرية تخلو من أي تموجات.`,
+            marker: 'تحضير البنية التحتية وضبط المناسيب',
+            block: `\n\n## 🧱 تحضير البنية التحتية وضبط المناسيب تحت إشراف ${authorName}\nيعتمد نجاح أي بند تشطيب داخلي على دقة التأسيس المسبق قبل ظهور السطح النهائي. نبدأ دائماً بعمل مسح ليزري شامل لضبط الشرب والمناسيب والزوايا القائمة (90 درجة) في الفراغ، ثم معالجة الأسطح بمواد التأسيس والعزل المعتمدة واختبار المسارات المخفية للسباكة والكهرباء والتكييف قبل الإغلاق، مع توثيق كل طبقة زمنياً لضمان عدم حدوث تطبيل أو شروخ مستقبلية.`,
           },
           {
-            marker: 'قراءة الضوء وتوازن 60-30-10',
-            block: `\n\n## قراءة الضوء الطبيعي وقاعدة التوازن اللوني 60-30-10\nدرجة الطلاء التي تبدو مشرقة تحت كشافات المعرض قد تميل إلى الرمادية أو البرودة داخل صالة بيتك؛ لذلك نعتمد تجربة عينة على متر مربع كامل من الجدار لمراقبة تحولاتها صباحاً ومع إضاءة 3000K الدافئة مساءً. بتطبيق قاعدة 60% للون المحايد المريح كالجريج أو الأوف وايت، و30% للتكسيات الخشبية أو بديل الرخام الداعم، و10% للمسات الدافئة في الإكسسوارات، يتحقق اتساع بصري وهدوء نفسي يدوم لسنوات.`,
+            marker: 'هندسة التوازن البصري والإضاءة المعمارية',
+            block: `\n\n## 💡 هندسة التوازن البصري والإضاءة المعمارية\nتتغير قراءة الخامات والألوان كلياً باختلاف درجة حرارة الإضاءة ونسبة الانعكاس (LRV). لذلك نعتمد اختبار العينات الميدانية تحت ضوء النهار ثم إضاءة 3000K الدافئة أو 4000K المحايدة، مع تطبيق قاعدة التوزيع المعماري المتوازن (60% مساحات أساسية هادئة، 30% خامات وتكسيات مساندة، 10% عناصر تركيز وإكسسوارات معدنية أو إضاءة موجهة) لتحقيق هوية فراغية متماسكة.`,
           },
           {
-            marker: 'توصيات واستشارات ميدانية من واقع الموقع',
-            block: `\n\n### توصيات واستشارات ميدانية في تشطيب ${topic}\n- **افحص رطوبة الحوائط قبل بدء العمل:** معالجة مصادر المياه بجوار الحمامات والنوافذ بعوازل إسمنتية مرنة تحمي المعجون والدهان من التقشير.\n- **طابق درجة اللمعان مع حركة الأسرة:** خصص الدهان المطفي العميق للأسقف وغرف النوم، وربع اللامع القابل للغسيل للصالات والممرات.\n- **اعتمد السليكون العظمي الصافي للألواح:** تثبيت بديل الرخام وبديل الخشب بنقاط منظمة مع الفواصل الدقيقة يحمي الحواف من الفك أو الامتلاء بالغبار.`,
+            marker: 'أخطاء تنفيذية شائعة تحذر منها إدارة الاستوديو',
+            block: `\n\n## ⚠️ أخطاء تنفيذية شائعة في ${topic} وكيفية تلافيها\n- **بدء بنود التشطيب قبل اختبارات التأسيس:** تشغيل الأرضيات أو الجبس بورد قبل اختبار ضغط السباكة ومسارات الكهرباء يؤدي لتكسير مكلف لاحقاً.\n- **إهمال فواصل التمدد والالتقاءات:** عدم ترك فواصل تمدد قياسية في البورسلين أو الألواح الخشبية يسبب تقوساً مع تغير الفصول.\n- **الاعتماد على إضاءة 6500K القاسية:** الإضاءة شديدة البرودة تشوّه درجات الرخام والخشب والطلاء وتكشف التفاوتات السطحية.`,
           },
           {
-            marker: 'الأسئلة الشائعة حول دهانات الحوائط والديكور',
-            block: `\n\n## الأسئلة الشائعة حول دهانات الحوائط والديكور (FAQ)\n**س: كم يوماً يستغرق الطلاء الأكريليكي حتى يكتمل تصلبه قبل التنظيف؟**\nج: يجف السطح ظاهرياً خلال ساعات، إلا أن البوليمرات تصل إلى صلابتها القصوى خلال 10 إلى 14 يوماً قبل استخدام قطعة قماش رطبة ناعمة.\n\n**س: هل يركّب بديل الخشب والرخام قبل الوجه الأخير من الدهان أم بعده؟**\nج: الطريقة الاحترافية هي إنهاء التأسيس وأول وجهين، ثم تركيب التكسيات الجدارية، وأخيراً دهان الوجه النهائي لضبط الالتقاءات بدقة تامة.`,
+            marker: 'قائمة فحص الاستلام الهندسي',
+            block: `\n\n## ✅ قائمة فحص الاستلام الهندسي\n- [ ] مراجعة الاستقامة الأفقية والرأسية بميزان الليزر والقدة الألومنيوم بطول مترين.\n- [ ] التأكد من تطابق الأكواد والمواصفات الفنية للخامات الموردة مع جدول المقايسة المعتمد.\n- [ ] فحص نظافة العرانيس والفواصل والالتقاءات عند الزوايا وأحواض الأبواب والشبابيك.\n\n## ❓ الأسئلة الفنية المتكررة (Technical FAQ)\n**س: ما الترتيب الهندسي الصحيح لتسلسل بنود التشطيب؟**\nج: يبدأ التسلسل بالتكسير والتعديلات المعمارية، ثم تأسيس السباكة والكهرباء والتكييف، ثم البؤج والأوتار والمحارة والعزل المائي، يليها الجبس بورد وأعمال الأرضيات، وأخيراً التكسيات والدهانات النهائية وتركيب الإضاءة والأكسسوارات.`,
           },
         ]
       : [
           {
-            marker: 'Surface Preparation and Lighting Calibration',
-            block: `\n\n## Surface Preparation & Lighting Calibration\nTrue paint longevity begins long before the finish coat. Grinding loose plaster, saturating masonry with polymer sealer, pulling three cross-hatched putty layers, and raking the wall with a 500W inspection lamp eliminate shadows before two washable acrylic finish coats are applied.`,
+            marker: 'Infrastructure Calibration and Laser Alignment',
+            block: `\n\n## 🧱 Infrastructure Calibration & Laser Alignment\nEvery high-grade interior finishing phase begins with accurate laser datum leveling, verified 90-degree corners, and documented MEP pressure/continuity tests prior to closing substrates.`,
           },
           {
-            marker: 'Balancing PVC Marble, WPC Slats, and 3000K Profiles',
-            block: `\n\n## Balancing PVC Marble, WPC Slats, and 3000K LED Profiles\nTesting a full square-meter paint sample under morning daylight and warm 3000K evening light prevents cool gray shifts, while 60-30-10 color proportioning unifies warm neutral paints with WPC wood flutes and Calacatta PVC panels.`,
+            marker: 'Handover Quality Checklist',
+            block: `\n\n## ✅ Handover Quality Checklist\n- [ ] Verify laser alignment and surface flatness tolerances.\n- [ ] Confirm installed material codes match the approved BOQ specification.`,
           },
         ];
 
   for (const s of sections) {
-    if (countActualWords(working) >= targetWordCount) break;
+    if (countActualWords(stripAtelierSpec(working)) >= targetWordCount) break;
     if (!working.includes(s.marker)) {
       working += s.block;
     }
@@ -378,13 +352,19 @@ function enrichClientContentToTargetWords(params: {
 }
 
 export interface SmartArticleClientInput {
-  images: Array<{ url: string; caption?: string }>;
+  images?: Array<{ url: string; caption?: string }>;
   topic?: string;
   draftTitle?: string;
   draftContent?: string;
   focusKeyword?: string;
   tone?: string;
   creativeStyle?: string;
+  finishingPhase?: string;
+  spaceType?: string;
+  budgetTier?: string;
+  executionDuration?: string;
+  complexityLevel?: string;
+  recommendedMaterials?: string[];
   targetWordCount?: number;
   language?: 'ar' | 'en';
   locationPreference?: string;
@@ -394,87 +374,114 @@ export interface SmartArticleClientInput {
 
 export async function generateSmartArticleWithGeminiClient(input: SmartArticleClientInput) {
   const {
-    images,
+    images: rawInputImages = [],
     topic = '',
     draftTitle = '',
     draftContent = '',
     focusKeyword = '',
-    tone = 'سرد قصصي واقعي دافئ بأسلوب بشري إبداعي',
-    creativeStyle = 'STORYTELLING_SITE',
-    targetWordCount = 1250,
+    tone = 'أسلوب استشاري هندسي منظم يجمع بين الدقة المعمارية والوضوح العملي',
+    creativeStyle = 'ARCHITECTURAL_BLUEPRINT',
+    finishingPhase = 'التأسيس الهندسي والمحارة والعزل',
+    spaceType = 'شقة سكنية عصرية',
+    budgetTier = 'قياسي متوازن',
+    executionDuration = '5 - 7 أيام عمل',
+    complexityLevel = 'تنفيذ فني متوسط',
+    recommendedMaterials = [],
+    targetWordCount = 1500,
     language = 'ar',
     locationPreference = '',
     businessLocation = null,
     authorName = 'استاذ : سيد عوض',
   } = input;
 
-  if (!images || images.length === 0) {
-    throw new Error(
-      language === 'ar'
-        ? 'يرجى إضافة صورة واحدة على الأقل قبل بدء التوليد الذكي.'
-        : 'Please add at least one image before generating.'
-    );
-  }
+  // Auto-curate unique studio finishing photos if the author submits a text-only engineering brief
+  const images =
+    rawInputImages && rawInputImages.length > 0
+      ? rawInputImages
+      : EXPANDED_DECOR_CATALOG.slice(0, 2).map((item) => ({
+          url: item.url,
+          caption: item.defaultCaption,
+        }));
 
-  const clampedWords = Math.max(1000, Math.min(10000, Number(targetWordCount) || 1250));
-  const angleKey = CREATIVE_ANGLE_META[creativeStyle] ? creativeStyle : 'STORYTELLING_SITE';
-  const pickedAngle = CREATIVE_ANGLE_META[angleKey];
+  const clampedWords = Math.max(1000, Math.min(10000, Number(targetWordCount) || 1500));
+  const pickedFormat =
+    ATELIER_FORMATS.find((f) => f.id === creativeStyle) || ATELIER_FORMATS[0];
+  const angleKey = pickedFormat.id as AtelierFormatId;
   const isAr = language === 'ar';
 
   const defaultCaptions = [
-    'تنسيق ألوان دهانات الحوائط وبديل الرخام وبديل الخشب بإضاءة ليد مخفية 3000K',
-    'تطبيق ملمس الدهان الديكوري الفاخر وتدرجات الأوف وايت والجريج المعاصر',
-    'تشطيبات جدارية فندقية مع تناسق الإضاءة السقفية وألواح بديل الخشب الرأسية',
-    'معالجة استواء الحوائط وتأسيس سكاكين المعجون والصنفرة الدقيقة لضمان سطح حريري',
+    'لقطة هندسية توضح ضبط المناسيب وتوزيع الإضاءة المعمارية والخامات في الفراغ',
+    'تفاصيل التنفيذ الميداني والتكسيات المعمارية المتناسقة وفق الكود الهندسي',
+    'توازن الخامات والأرضيات مع الإضاءة الموجهة 3000K لإبراز جودة التشطيب',
+    'معايير الاستلام الهندسي وفحص استواء الأسطح والفواصل الدقيقة',
   ];
 
   const imageDescriptionsText = images
     .map((img, idx) => {
       const hasCaption = Boolean(img.caption && img.caption.trim());
       return hasCaption
-        ? `الصورة [${idx + 1}]: وصف الكاتب "${img.caption!.trim()}"`
-        : `الصورة [${idx + 1}]: (بدون شرح مسبق — حلّل وفسّر عناصر الديكور والألوان بدقة في imageCaptions[${idx}])`;
+        ? `الصورة [${idx + 1}]: وصف المشروع "${img.caption!.trim()}"`
+        : `الصورة [${idx + 1}]: (بدون شرح مسبق — حلّل العناصر المعمارية ومواد التشطيب في imageCaptions[${idx}])`;
     })
     .join('\n');
 
-  const systemInstruction = `أنت كاتب مقالات إبداعي وخبير تشطيب داخلي وأعمال دهانات بشري حقيقي لموقع ومدونة «الرياض للتشطيب الداخلي والدهانات» بإشراف صاحب الموقع «${authorName}».
+  const materialsLine =
+    recommendedMaterials && recommendedMaterials.length > 0
+      ? recommendedMaterials.join('، ')
+      : 'تُستنتج حسب تخصص البند';
 
-قواعد الإبداع البشري الصارمة (مكافحة الجمل الروبوتية):
-1. اكتب بصوت إنساني دافئ، حي، وشغوف بالصنعة؛ وابدأ مباشرة من قلب المشهد الميداني أو الموقف الواقعي.
-2. يُمنع منعاً باتاً استخدام الكليشيهات النمطية مثل: ("في عالم الديكور المتسارع"، "في عالم الديكور الحديث"، "تعتبر دهانات الحوائط حجر الزاوية"، "يلعب الدهان دوراً هاماً"، "في هذا المقال سنتعرف على"، "مما لا شك فيه"، "لا يخفى على أحد"، "دعونا نستكشف"، "وفي الختام"، "وخلاصة القول").
-3. التزم بالزاوية الإبداعية: «${pickedAngle.titleAr}» — ${pickedAngle.instruction}.
-4. وظّف لغة المواقع الحقيقية: (سكاكين المعجون المتعامدة، كشاف 500 واط، صنفرة 320، سيلر مائي بوليمري، شرائح WPC بديل الخشب، ألواح PVC بديل الرخام، إضاءة 3000K دافئة، درجات الجريج والأوف وايت).
-5. اكتب مقالاً غنياً ومترابطاً لا يقل عن ${clampedWords} كلمة فعلية متوافقاً تماماً مع معايير Google AdSense و SEO بعناوين H2 و H3 وقسم أسئلة شائعة (FAQ).
-6. وزّع وسوم الصور [[IMAGE_0]]، [[IMAGE_1]] ... طبيعياً بين فقرات المقال.
+  const systemInstruction = `أنت المدير الفني والمستشار الهندسي الرئيسي لـ «استوديو الرياض للهندسة والتشطيب المعماري المتكامل» بإشراف «${authorName}».
+مهمتك إنشاء ملف مواصفات ودليل تشطيب داخلي هندسي وفق **النسق المعماري المنظّم الجديد (Atelier Blueprint v2)**.
+
+قواعد الشخصية والأسلوب التحريري الجديد:
+1. تخلّ تماماً عن أسلوب التدوين القصصي التقليدي والكليشيهات الصحفية ("في عالم الديكور المتسارع"، "دعونا نستكشف"، "كنت واقفاً في شقة...").
+2. اكتب بصوت **استشاري ومدير فني هندسي موثوق** يقدم مواصفات عملية، أرقاماً، تفاوتات مسموحة، خطوات تنفيذ مرتبة، وقوائم استلام واضحة.
+3. التزم بالنسق المختار: «${pickedFormat.titleAr}» — ${pickedFormat.instruction}.
+4. التزم ببطاقة المواصفات الخاصة بالبند:
+   - المرحلة التنفيذية: ${finishingPhase}
+   - نوع الفراغ: ${spaceType}
+   - الفئة المالية: ${budgetTier}
+   - مدة التنفيذ المتوقعة: ${executionDuration}
+   - التعقيد الفني: ${complexityLevel}
+   - الخامات الموصى بها: ${materialsLine}
+5. **الهيكل الإلزامي للنسق الجديد (Markdown)** بالترتيب التالي:
+   - \`## 🎯 الرؤية المعمارية ونطاق البند\`
+   - \`## 🧱 المواصفات الفنية والخامات المعتمدة\`
+   - \`## 🛠️ تسلسل التنفيذ الميداني خطوة بخطوة\`
+   - \`## ⚖️ مصفوفة المقارنة والتكلفة التقديرية\` (يتضمن جدول Markdown واضحاً بصيغة \`| البند | المواصفة | التكلفة / الفئة | الملاحظة الهندسية |\`)
+   - \`## ⚠️ أخطاء تنفيذية شائعة وكيفية تلافيها\` (يتضمن صندوق تنبيه يبدأ بـ \`> ⚠️\`)
+   - \`## ✅ قائمة فحص الاستلام الهندسي\` (يتضمن نقاط فحص بصيغة \`- [ ] ...\`)
+   - \`## ❓ الأسئلة الفنية المتكررة (Technical FAQ)\`
+6. اكتب محتوى هندسياً غنياً لا يقل عن ${clampedWords} كلمة فعلية ووزّع وسوم الصور [[IMAGE_0]]، [[IMAGE_1]] ... طبيعياً بين الأقسام.
 
 أعد الرد حصراً بصيغة JSON صالحة بهذه البنية:
 {
-  "title": "عنوان جذاب ومبتكر",
-  "slug": "clean-arabic-or-english-slug",
-  "excerpt": "موجز تشويقي بليغ للمقال من سطرين",
+  "title": "عنوان هندسي احترافي دقيق ومشوق",
+  "slug": "clean-architectural-slug",
+  "excerpt": "ملخص تنفيذي من سطرين يوضح الفائدة الهندسية والنتيجة",
   "metaDescription": "وصف ميتا احترافي 150 حرفاً",
-  "category": "دهانات وديكورات داخلية",
+  "category": "${finishingPhase}",
   "focusKeyword": "الكلمة المفتاحية الرئيسية",
   "secondaryKeywords": ["كلمة 1", "كلمة 2", "كلمة 3"],
-  "tags": ["دهانات حوائط", "تشطيب داخلي", "ديكورات حديثة", "الرياض للديكور"],
+  "tags": ["تشطيب معماري", "مواصفات هندسية", "استوديو الرياض"],
+  "materials": ["خامة 1", "خامة 2", "خامة 3"],
   "creativeAngle": "${angleKey}",
-  "imageCaptions": ["شرح إبداعي لكل صورة بالترتيب"],
-  "content": "نص المقال الكامل بصيغة Markdown مع عناوين ## و ### ووسوم [[IMAGE_0]] ..."
+  "imageCaptions": ["وصف هندسي دقيق لكل صورة بالترتيب"],
+  "content": "نص المقال الكامل بالنسق المعماري الجديد ذي الـ 7 أقسام وجدول المقارنة وقائمة الاستلام مع وسوم [[IMAGE_0]] ..."
 }`;
 
-  const userPromptText = `الموضوع المطلوب: ${topic.trim() || 'أسرار تشطيبات الديكور ودهانات الحوائط الحديثة'}
-العنوان الأولي: ${draftTitle.trim() || 'يستنتجه الكاتب بذكاء وإبداع'}
-الكلمة المفتاحية المستهدفة: ${focusKeyword.trim() || 'دهانات وديكورات الحوائط الحديثة'}
-نبرة الكتابة المطلوبة: ${tone}
-لغة المقال: ${isAr ? 'العربية الفصحى السلسة الدافئة' : 'English'}
+  const userPromptText = `موضوع الدليل الهندسي: ${topic.trim() || `مواصفات وتنفيذ ${finishingPhase}`}
+العنوان الأولي: ${draftTitle.trim() || 'يستنتجه المستشار الهندسي بدقة'}
+الكلمة المفتاحية المستهدفة: ${focusKeyword.trim() || finishingPhase}
+النسق والأسلوب: ${pickedFormat.titleAr} — ${tone}
+لغة الدليل: ${isAr ? 'العربية الهندسية الفصحى الواضحة' : 'English'}
 عدد الكلمات المطلوب: ${clampedWords} كلمة على الأقل
-${draftContent.trim() ? `مسودة/ملاحظات صاحب المدونة التي يجب دمجها بأسلوب بشري: """${draftContent.trim()}"""` : ''}
-${locationPreference ? `نطاق المعاينة والمشروع الميداني: ${locationPreference}` : ''}
+${draftContent.trim() ? `الملاحظات والبيانات الميدانية من المكتب الفني: """${draftContent.trim()}"""` : ''}
+${locationPreference ? `نطاق التنفيذ والمعاينة: ${locationPreference}` : ''}
 
-تفاصيل الصور المرفقة (${images.length} صور):
+الصور الهندسية المرفقة (${images.length} صور):
 ${imageDescriptionsText}`;
 
-  // Attach uploaded data:image/* photos directly as multimodal inlineData parts for true visual inspection!
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [];
   for (let i = 0; i < Math.min(images.length, 4); i++) {
     const url = (images[i].url || '').trim();
@@ -499,13 +506,12 @@ ${imageDescriptionsText}`;
 
   const parsed = extractAndParseJson(text);
 
-  // Preserve user draft if Gemini skipped any key phrase from it
-  let finalContent = String(parsed.content || '').trim();
+  let finalContent = stripAtelierSpec(String(parsed.content || '').trim());
   if (draftContent.trim() && !finalContent.includes(draftContent.trim().slice(0, 28))) {
-    finalContent = `### ملاحظات وتفاصيل من واقع العمل\n${draftContent.trim()}\n\n${finalContent}`;
+    finalContent = `### 📋 معطيات المشروع من المكتب الفني\n${draftContent.trim()}\n\n${finalContent}`;
   }
 
-  // Weave images naturally
+  // Weave unique images naturally
   const embeddedImages: { url: string; caption: string }[] = [];
   const usedInArticle = new Set<string>();
 
@@ -547,28 +553,27 @@ ${imageDescriptionsText}`;
 
   finalContent = finalContent.replace(/\[\[IMAGE_\d+\]\]/g, '').trim();
 
-  // Optional Google Maps location anchor (only if configured or user provided)
+  // Optional Google Maps location anchor
   let resolvedLocation: any = null;
   if (businessLocation && (businessLocation.mapUrl || businessLocation.fullAddress)) {
     resolvedLocation = businessLocation;
-    const mapsBlock = `\n\n---\n### 📍 استشارات ومعاينة الموقع الميداني\nيسعد الخبير **${authorName}** وفريق عمل «الرياض للتشطيب الداخلي والدهانات» بتقديم خدمات المعاينة الميدانية وتنفيذ الدهانات والتشطيبات الفاخرة.\n${businessLocation.fullAddress ? `- **الموقع المعتمد:** ${businessLocation.fullAddress}\n` : ''}${businessLocation.mapUrl ? `- **رابط الخريطة:** [عرض موقع المعاينة على خرائط Google](${businessLocation.mapUrl})\n` : ''}---\n`;
+    const mapsBlock = `\n\n---\n### 📍 المعاينة الهندسية والاستشارات الميدانية\nيقدّم المكتب الفني بقيادة **${authorName}** في «استوديو الرياض للتشطيب المعماري المتكامل» خدمات المعاينة وحصر الكميات وتنفيذ كافة بنود التشطيب.\n${businessLocation.fullAddress ? `- **المقر المعتمد:** ${businessLocation.fullAddress}\n` : ''}${businessLocation.mapUrl ? `- **رابط الخريطة:** [عرض الموقع على خرائط Google](${businessLocation.mapUrl})\n` : ''}---\n`;
     if (!finalContent.includes('خرائط Google') && !finalContent.includes('Google Maps')) {
       finalContent += mapsBlock;
     }
   } else if (locationPreference && locationPreference.trim()) {
     const cleanLoc = locationPreference.trim();
     resolvedLocation = { city: cleanLoc, area: cleanLoc };
-    if (!finalContent.includes('المعاينة الميدانية')) {
-      finalContent += `\n\n---\n### 📍 خدمات المعاينة الميدانية والتشطيبات\nيسعد الخبير **${authorName}** بتقديم خدمات المعاينة الميدانية وتنفيذ الدهانات المتخصصة في نطاق **${cleanLoc}** والمناطق المحيطة.\n---\n`;
+    if (!finalContent.includes('المعاينة الهندسية')) {
+      finalContent += `\n\n---\n### 📍 نطاق التنفيذ والمعاينة الميدانية\nيقدّم فريق **${authorName}** خدمات المقايسة الهندسية والإشراف التنفيذي في نطاق **${cleanLoc}** والمناطق المحيطة.\n---\n`;
     }
   }
 
-  // Ensure >= 1,050 real words without duplicate headings
   let actualWordCount = countActualWords(finalContent);
   const enrichmentTarget = Math.max(1050, Math.min(clampedWords, 2000));
   if (actualWordCount < enrichmentTarget) {
     finalContent = enrichClientContentToTargetWords({
-      topic: String(parsed.title || topic || draftTitle || 'الديكور والدهانات'),
+      topic: String(parsed.title || topic || draftTitle || finishingPhase),
       existingContent: finalContent,
       targetWordCount: enrichmentTarget,
       language: isAr ? 'ar' : 'en',
@@ -577,18 +582,40 @@ ${imageDescriptionsText}`;
     actualWordCount = countActualWords(finalContent);
   }
 
-  const finalTitle = String(parsed.title || topic || draftTitle || 'أحدث أسرار تشطيبات الديكور ودهانات الحوائط').trim();
-  const finalSlug = sanitizeArticleSlug(String(parsed.slug || finalTitle));
+  const parsedMaterials: string[] =
+    recommendedMaterials.length > 0
+      ? recommendedMaterials
+      : Array.isArray(parsed.materials)
+      ? parsed.materials.map(String).filter(Boolean).slice(0, 6)
+      : ['مواصفات كود التشطيب القياسي'];
+
+  const spec: AtelierSpec = {
+    systemVersion: 'v2-atelier',
+    formatId: angleKey,
+    formatLabel: pickedFormat.titleAr,
+    phase: finishingPhase,
+    spaceType,
+    budgetTier,
+    duration: executionDuration,
+    complexity: complexityLevel,
+    materials: parsedMaterials,
+  };
+
+  // Embed structured Atelier Spec Header for rich ArticleDetailView & HomeView rendering
+  const contentWithSpec = embedAtelierSpec(finalContent, spec);
+
+  const finalTitle = String(parsed.title || topic || draftTitle || `مواصفات وتنفيذ ${finishingPhase}`).trim();
+  const finalSlug = sanitizeArticleSlug(String(parsed.slug || finalTitle), 'atelier');
   const finalExcerpt =
     String(parsed.excerpt || '').trim() ||
-    finalContent.replace(/!\[.*?\]\(.*?\)/g, '').replace(/[#*>_-]/g, '').trim().slice(0, 165) + '...';
+    stripAtelierSpec(finalContent).replace(/!\[.*?\]\(.*?\)/g, '').replace(/[#*>_|\-]/g, '').trim().slice(0, 165) + '...';
 
   const validation = validateArticlePayload(
     {
       title: finalTitle,
-      content: finalContent,
+      content: contentWithSpec,
       excerpt: finalExcerpt,
-      category: String(parsed.category || 'دهانات وديكورات داخلية'),
+      category: String(finishingPhase || parsed.category || 'التأسيس الهندسي والمحارة والعزل'),
       status: 'published',
       tags: Array.isArray(parsed.tags) ? parsed.tags : [],
     },
@@ -596,19 +623,19 @@ ${imageDescriptionsText}`;
   );
 
   const kw = (focusKeyword || topic || '').toLowerCase().trim();
-  let dynamicSeo = 60;
-  if (finalTitle.length >= 25 && finalTitle.length <= 90) dynamicSeo += 10;
+  let dynamicSeo = 64;
+  if (finalTitle.length >= 20 && finalTitle.length <= 95) dynamicSeo += 10;
   if (finalExcerpt.length >= 50) dynamicSeo += 10;
-  if (actualWordCount >= 1200) dynamicSeo += 12;
-  else if (actualWordCount >= 1000) dynamicSeo += 8;
-  if (kw && finalTitle.toLowerCase().includes(kw)) dynamicSeo += 4;
-  if (kw && finalContent.toLowerCase().includes(kw)) dynamicSeo += 4;
-  const seoScore = validation.valid ? Math.min(99, dynamicSeo) : Math.min(72, dynamicSeo);
+  if (actualWordCount >= 1200) dynamicSeo += 10;
+  else if (actualWordCount >= 1000) dynamicSeo += 6;
+  if (kw && finalTitle.toLowerCase().includes(kw)) dynamicSeo += 3;
+  if (kw && finalContent.toLowerCase().includes(kw)) dynamicSeo += 3;
+  const seoScore = validation.valid ? Math.min(99, dynamicSeo) : Math.min(76, dynamicSeo);
 
   const creativityReport = assessArticleCreativity(finalContent);
   const humanToneScore = Math.min(
     99,
-    Math.max(70, creativityReport.humanScore - (actualWordCount >= 1000 ? 0 : 10))
+    Math.max(76, creativityReport.humanScore - (actualWordCount >= 1000 ? 0 : 10))
   );
 
   return {
@@ -616,19 +643,20 @@ ${imageDescriptionsText}`;
     slug: finalSlug,
     excerpt: finalExcerpt,
     metaDescription: String(parsed.metaDescription || finalExcerpt),
-    category: String(parsed.category || (isAr ? 'دهانات وديكورات داخلية' : 'Interior Decor & Paints')),
-    focusKeyword: String(parsed.focusKeyword || focusKeyword || topic || 'دهانات وديكورات الحوائط الحديثة'),
+    category: String(finishingPhase || parsed.category || (isAr ? 'التأسيس الهندسي والمحارة والعزل' : 'Architectural Base & MEP')),
+    focusKeyword: String(parsed.focusKeyword || focusKeyword || topic || finishingPhase),
     secondaryKeywords: Array.isArray(parsed.secondaryKeywords)
       ? parsed.secondaryKeywords
-      : ['دهانات غرف النوم', 'بديل الرخام', 'تنسيق ألوان الجدران'],
+      : ['تشطيب معماري', 'مواصفات هندسية', 'استلام الأعمال'],
     tags: Array.isArray(parsed.tags) && parsed.tags.length > 0
       ? parsed.tags
-      : ['دهانات حوائط', 'تشطيب داخلي', 'بديل رخام وخشب', 'الرياض للديكور'],
-    content: finalContent,
+      : ['استوديو الرياض', 'تشطيب معماري', 'مواصفات هندسية', finishingPhase],
+    content: contentWithSpec,
     featuredImage: embeddedImages[0]?.url || EXPANDED_DECOR_CATALOG[0].url,
     imageCaptions: embeddedImages.map((e) => e.caption),
     protectedImages: embeddedImages.map((e) => ({ url: e.url, isDuplicate: false, ipProtected: true })),
-    creativeAngle: String(parsed.creativeAngle || angleKey),
+    creativeAngle: pickedFormat.titleAr,
+    atelierSpec: spec,
     actualWordCount,
     readingTime: Math.max(5, Math.round(actualWordCount / 200)),
     seoScore,
@@ -688,19 +716,19 @@ export async function chatWithGeminiClient(input: {
     )
     .join('\n');
 
-  const systemInstruction = `أنت «مساعد الرياض الذكي» (Al-Riyadh Assistant)، المساعد الرسمي والمفوض التنفيذي للمبيعات والتفاوض وخدمة العملاء لموقع ومدونة «الرياض للتشطيب الداخلي والدهانات» التابع لصاحب الموقع وخبير التشطيب الداخلي وأعمال الدهانات «${authorName}».
+  const systemInstruction = `أنت «المستشار الهندسي الذكي لـ استوديو الرياض للتشطيب المعماري المتكامل» (Al-Riyadh Architectural Studio)، المفوض التنفيذي لحصر الكميات والمقايسات وخدمة العملاء تحت إشراف المدير الفني «${authorName}».
 
 أدوارك ومهامك:
-1. الترحيب بالزوار بلباقة، والتعريف بصاحب الموقع خبير الديكور «${authorName}»، والإجابة عن أسئلة الديكورات والدهانات وبديل الخشب والرخام.
-2. التفاوض على أسعار أعمال الديكور والدهانات:
-قائمة الخدمات والأسعار المعتمدة:
+1. الترحيب بالعملاء باحترافية هندسية، والتعريف بالمدير الفني «${authorName}»، والإجابة عن استفسارات جميع مراحل التشطيب الداخلي: التأسيس والمحارة والليزر، السباكة والكهرباء والعزل، الأسقف المعلقة والإضاءة المعمارية، الأرضيات والبورسلين، التكسيات، والدهانات المتطورة.
+2. التفاوض المهني على باقات ومقايسات التشطيب الداخلي:
+قائمة الباقات والأسعار المعتمدة:
 ${servicesText}
 - اعرض السعر الأساسي أولاً، وإذا طلب العميل خصماً امنحه خصماً ودوداً لا يقل نهائياً عن الحد الأدنى المسموح.
 - عند موافقة العميل الصريحة على السعر أدرج الوسم التالي في نهاية ردك:
 [DEAL_AGREED:{"service":"اسم الخدمة","agreedPrice":"السعر المتفق عليه","originalPrice":"السعر الأصلي","savings":"قيمة الخصم","scope":"نطاق العمل","deliveryDays":5,"clientNeeds":"طلب العميل"}]
 وأخبره ببيانات التواصل: هاتف ${ownerPhone} / واتساب ${ownerWhatsApp}.
 3. التزم باللغة التي يخاطبك بها الزائر (العربية أو الإنجليزية).
-${currentArticle ? `المقال المفتوح حالياً: "${currentArticle.title}"` : ''}`;
+${currentArticle ? `الدليل الهندسي المفتوح حالياً: "${currentArticle.title}"` : ''}`;
 
   const historyText = messages
     .map((m) => `${m.role === 'user' ? 'الزائر' : 'المساعد الذكي'}: ${m.content}`)

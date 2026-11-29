@@ -67,7 +67,7 @@ export const ChatBot: React.FC<ChatBotProps> = ({
 
   const negotiationConfig = settings.assistantNegotiation || {
     enabled: true,
-    assistantName: 'مساعد الرياض الذكي للتفاوض والمبيعات',
+    assistantName: 'المستشار الهندسي الذكي — استوديو الرياض',
     ownerPhone: '+201098765432',
     ownerWhatsApp: '201098765432',
     currency: '$',
@@ -86,8 +86,8 @@ export const ChatBot: React.FC<ChatBotProps> = ({
     {
       role: 'assistant',
       content: isAr
-        ? `مرحباً بك في موقع **الرياض للتشطيب الداخلي والدهانات** بإشراف **${authorName}**!\n\nأنا **مساعد الرياض الذكي**؛ أساعدك في اختيار ألوان الدهانات وبديل الرخام والخشب، وحساب تكاليف التشطيب التقريبية والتفاوض معك على السعر وموعد التنفيذ.\n\nعند الاتفاق على التفاصيل، أربطك مباشرة بـ **واتساب ${authorName}** أو هاتفه لبدء المعاينة والتنفيذ!`
-        : `Welcome to **Al-Riyadh Decor & Paints** founded by **${authorName}**!\n\nI am your AI Decor Consultant & Price Negotiator. I can estimate finishing costs, discuss project scope, and connect you directly with ${authorName} via WhatsApp or phone!`,
+        ? `مرحباً بك في **استوديو الرياض المعماري للتشطيب الداخلي المتكامل** بإشراف المدير الفني **${authorName}**!\n\nأنا **المستشار الهندسي الذكي**؛ أساعدك في وضع خطة تشطيب شاملة (التأسيس والمحارة والعزل، الأسقف والإضاءة المعمارية، الأرضيات والبورسلين، التكسيات، والدهانات المتطورة)، وحساب المقايسة التقديرية والتفاوض على الباقة المناسبة.\n\nعند الاتفاق على البنود، أربطك مباشرة بـ **واتساب ${authorName}** أو هاتفه لبدء المعاينة الهندسية والاستلام!`
+        : `Welcome to **Al-Riyadh Architectural Studio** led by Technical Director **${authorName}**!\n\nI am your Integrated Interior Finishing Consultant & BOQ Negotiator. I can estimate full finishing costs, advise across all 6 trades, and connect you directly with ${authorName} via WhatsApp or phone!`,
     },
   ]);
 
@@ -111,29 +111,29 @@ export const ChatBot: React.FC<ChatBotProps> = ({
   const suggestedPrompts = activeMode === 'negotiate'
     ? (isAr
         ? [
-            'أريد تشطيب دهانات شقة 120 متر، كم التكلفة التقريبية؟',
-            'كم سعر متر بديل الرخام وبديل الخشب مع التركيب؟',
-            'أريد تنفيذ جدار تلفزيون ديكوري مع إضاءة مخفية',
-            'كيف أحجز معاينة ومقايسة تشطيب مع استاذ : سيد عوض؟',
+            'أريد مقايسة تشطيب متكامل لشقة 140م على المحارة، كم التكلفة التقديرية؟',
+            'كم سعر متر الجبس بورد والإضاءة المخفية والبورسلين مع التركيب؟',
+            'أريد تنفيذ جدار محوري بتكسيات بديل الرخام والخشب WPC مع إضاءة 3000K',
+            'كيف أحجز معاينة هندسية مع المدير الفني استاذ : سيد عوض؟',
           ]
         : [
-            'What is the estimated painting cost for a 120m apartment?',
-            'Price per square meter for faux marble & wood slats?',
-            'I need a custom TV wall decor with LED lighting',
-            'How do I book an on-site finishing inspection?',
+            'Estimate full finishing BOQ for a 140m shell-and-core apartment?',
+            'Price per sqm for gypsum ceiling, concealed LED & porcelain?',
+            'Custom focal wall cladding with PVC marble, WPC & 3000K lighting',
+            'How do I book an engineering QA inspection with Sayed Awad?',
           ])
     : (isAr
         ? [
-            '💼 أريد الاستفسار عن أسعار الدهانات وحساب التكلفة',
-            'ما هي أحدث المقالات المنشورة في الموقع؟',
-            'كيف أنسق ألوان الجريج والأوف وايت مع الإضاءة الدافئة؟',
-            'كيف أعالج رطوبة الجدران قبل المعجون والدهان؟',
+            '📐 أريد حساب مقايسة التشطيب المتكامل ومعرفة الأسعار',
+            'ما هي خطوات استلام المحارة والليزر والعزل قبل السيراميك والجبس؟',
+            'كيف أنسق توزيع إضاءة 3000K مع البورسلين وألوان الحوائط؟',
+            'كيف أفحص جودة تشطيب الشقة قبل صرف المستخلص النهائي؟',
           ]
         : [
-            '💼 I want decor pricing & finishing estimate',
-            'What are the latest articles on Al-Riyadh Decor?',
-            'How to pair Greige & Off-White paints with warm LED lighting?',
-            'How do I treat wall moisture before painting?',
+            '📐 Calculate integrated finishing BOQ & rates',
+            'What is the laser plastering & waterproofing inspection checklist?',
+            'How to coordinate 3000K architectural lighting with porcelain & coatings?',
+            'How to audit finishing quality before final contractor payment?',
           ]);
 
   const scrollToBottom = () => {
@@ -200,23 +200,23 @@ export const ChatBot: React.FC<ChatBotProps> = ({
   const getWhatsAppUrl = (deal: ParsedDeal) => {
     const text = isAr
       ? `مرحباً ${authorName}،
-لقد اتفقت للتو مع المساعد الذكي في موقع الرياض للتشطيب الداخلي والدهانات على تنفيذ خدمة:
+لقد اتفقت للتو مع المستشار الهندسي في استوديو الرياض المعماري للتشطيب المتكامل على تنفيذ بند:
 📌 *${deal.service}*
 💰 *التكلفة التقديرية:* ${deal.agreedPrice} ${deal.savings ? `(توفير: ${deal.savings})` : ''}
 ⏱️ *مدة التنفيذ المقترحة:* ${deal.deliveryDays || 5} أيام عمل
-📝 *تفاصيل العمل:* ${deal.scope || deal.clientNeeds || 'حسب الاتفاق'}
+📝 *نطاق المواصفات:* ${deal.scope || deal.clientNeeds || 'حسب الاتفاق'}
 🔖 *رقم المرجع:* #${deal.dealId}
 
-أود تأكيد الموعد وحجز المعاينة معك مباشرة!`
+أود تأكيد الموعد وحجز المعاينة الهندسية معكم مباشرة!`
       : `Hello ${authorName},
-I just reached an agreement with Al-Riyadh Decor & Paints AI Assistant for:
+I just reached an agreement with Al-Riyadh Architectural Studio AI Consultant for:
 📌 *${deal.service}*
 💰 *Agreed Price:* ${deal.agreedPrice}
 ⏱️ *Delivery Time:* ${deal.deliveryDays || 5} days
 📝 *Scope:* ${deal.scope || 'Per agreed terms'}
 🔖 *Deal Reference:* #${deal.dealId}
 
-Looking forward to starting immediately!`;
+Looking forward to scheduling the engineering site inspection!`;
 
     return `https://wa.me/${cleanWhatsApp}?text=${encodeURIComponent(text)}`;
   };
@@ -333,8 +333,8 @@ Looking forward to starting immediately!`;
       {
         role: 'assistant',
         content: isAr
-          ? `تم بدء محادثة جديدة مع مساعد **${authorName}**! يمكنك سؤالي عن التصميم، أو طلب عمل والتفاوض على الأسعار.`
-          : `New conversation started with ${authorName}'s Assistant! Ask about design or request a project quote.`,
+          ? `تم بدء جلسة استشارية جديدة في استوديو الرياض بإشراف **${authorName}**! اسألني عن أي بند من التأسيس والأسقف والأرضيات والتكسيات حتى المقايسة والأسعار.`
+          : `New consultation started with ${authorName}'s Studio Advisor! Ask about any finishing phase or request a BOQ quote.`,
       },
     ]);
   };
@@ -355,11 +355,11 @@ Looking forward to starting immediately!`;
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm leading-none">
-                {isAr ? 'مساعد الرياض للتفاوض والمبيعات' : 'Al-Riyadh Sales & Negotiation Bot'}
+                {isAr ? 'المستشار الهندسي لاستوديو الرياض' : 'Al-Riyadh Studio Engineering Advisor'}
               </h3>
             </div>
             <p className="text-[11px] text-stone-300 flex items-center gap-1 mt-0.5">
-              <span>{isAr ? `المفوض باسم: ${authorName}` : `Delegated by: ${authorName}`}</span>
+              <span>{isAr ? `المدير الفني: ${authorName}` : `Technical Director: ${authorName}`}</span>
               <span className="text-emerald-300 font-bold">• {isAr ? 'متصل الآن' : 'Online'}</span>
             </p>
           </div>

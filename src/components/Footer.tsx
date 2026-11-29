@@ -232,7 +232,7 @@ export const Footer: React.FC<FooterProps> = ({
           <div>
             <h4 className="text-white font-bold text-sm mb-4 border-b border-zinc-800 pb-2 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              {isAr ? 'صفحات الموقع للزوار' : 'Visitor Pages'}
+              {isAr ? 'أقسام الاستوديو' : 'Studio Directory'}
             </h4>
             <ul className="space-y-2.5 text-xs sm:text-sm">
               <li>
@@ -250,7 +250,7 @@ export const Footer: React.FC<FooterProps> = ({
                   className="hover:text-white transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'تصفح المقالات' : 'All Articles'}</span>
+                  <span>{isAr ? 'مكتبة ملفات المواصفات' : 'Specs Library'}</span>
                 </button>
               </li>
               <li>
@@ -295,7 +295,7 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Categories */}
           <div>
             <h4 className="text-white font-bold text-sm mb-4 border-b border-zinc-800 pb-2">
-              {isAr ? 'تصنيفات المقالات' : 'Categories'}
+              {isAr ? 'تخصصات التشطيب المتكامل' : 'Finishing Disciplines'}
             </h4>
             <div className="flex flex-wrap gap-1.5">
               {categories.slice(1).map((cat) => (
@@ -317,12 +317,12 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="space-y-3">
             <h4 className="text-white font-bold text-sm mb-2 flex items-center gap-2">
               <Mail className="w-4 h-4 text-zinc-300" />
-              {isAr ? 'النشرة البريدية' : 'Newsletter'}
+              {isAr ? 'النشرة الهندسية' : 'Engineering Brief'}
             </h4>
             <p className="text-xs text-zinc-400 leading-relaxed">
               {isAr
-                ? 'اشترك ليصلك ملخص أحدث مقالات التشطيب الداخلي والدهانات أسبوعياً.'
-                : 'Get weekly interior finishing & modern painting insights delivered to your inbox.'}
+                ? 'اشترك ليصلك ملخص أحدث ملفات المواصفات والمقايسات في التشطيب الداخلي المتكامل.'
+                : 'Get weekly integrated interior finishing specs and BOQ insights.'}
             </p>
 
             {newsletterSuccess ? (
@@ -366,7 +366,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400 text-center sm:text-start">
           <p>
-            © {new Date().getFullYear()} {settings.blogName} ({settings.blogNameEn}) | {isAr ? `إدارة وصاحب الموقع «${authorName}»` : `Founded by ${authorName}`}
+            © {new Date().getFullYear()} {settings.blogName} ({settings.blogNameEn}) | {isAr ? `المدير الفني ومستشار التشطيب المتكامل «${authorName}»` : `Technical Director: ${authorName}`}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">

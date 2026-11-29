@@ -4,6 +4,7 @@ import {
   getDbArticles,
   createDbArticle,
   deleteDbArticle,
+  deleteAllDbArticles,
   likeDbArticle,
   incrementDbArticleView,
   recordRealAdEvent,
@@ -115,6 +116,16 @@ dbRouter.delete('/api/db/articles/:id', async (req: Request, res: Response) => {
   } catch (err: any) {
     console.error('API DELETE /api/db/articles error:', err);
     res.status(500).json({ error: 'فشل حذف المقال من قاعدة البيانات.' });
+  }
+});
+
+dbRouter.delete('/api/db/articles', requireAdminAuth, async (_req: Request, res: Response) => {
+  try {
+    await deleteAllDbArticles();
+    res.json({ success: true, message: 'تم حذف جميع المقالات من قاعدة البيانات بنجاح.' });
+  } catch (err: any) {
+    console.error('API DELETE /api/db/articles (all) error:', err);
+    res.status(500).json({ error: 'فشل حذف جميع المقالات من قاعدة البيانات.' });
   }
 });
 

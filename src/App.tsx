@@ -26,6 +26,7 @@ import {
   saveArticleToFirestore,
   syncMultipleArticlesToFirestore,
   deleteArticleFromFirestore,
+  purgeArticlesFromFirestore,
   likeArticleInFirestore,
   addCommentToFirestore,
   fetchPublicSettingsFromFirestore,
@@ -33,26 +34,34 @@ import {
   clearOwnerGateProof,
   getStoredOwnerGateProof,
 } from './services/firestoreSync';
+import { isLegacyPreResetArticle } from './utils/atelierBlueprint';
 
 
 const STORAGE_KEY_SETTINGS = 'alpha_decor_settings_v3';
-const STORAGE_KEY_ARTICLES = 'alpha_decor_articles_v3';
+const STORAGE_KEY_ARTICLES = 'riyadh_atelier_articles_v4';
+const LEGACY_STORAGE_KEY_ARTICLES = 'alpha_decor_articles_v3';
 const STORAGE_KEY_ADMIN = 'alpha_decor_admin_v3';
 
 export default function App() {
   // Load settings with fallback & automatic legacy brand/owner/theme migration to الرياض / استاذ : سيد عوض
   const [settings, setSettings] = useState<SiteSettings>(() => {
     const migrateLegacySettings = (raw: Partial<SiteSettings>): SiteSettings => {
-      const hasLegacyBrand = !raw.blogName || /ألفا|الفا|Alpha/i.test(raw.blogName);
-      const hasLegacyTagline = !raw.tagline || /ألفا|الفا|الحضرى|الحضري|Alpha/i.test(raw.tagline);
-      const hasLegacyTaglineEn = !raw.taglineEn || /Alpha|Al-Hadari/i.test(raw.taglineEn);
-      const hasLegacyBio = !raw.authorBio || /ألفا|الفا|الحضرى|الحضري|Alpha/i.test(raw.authorBio);
+      const hasLegacyBrand = !raw.blogName || /ألفا|الفا|Alpha|الرياض للتشطيب|مدونة الرياض/i.test(raw.blogName);
+      const hasLegacyTagline = !raw.tagline || /ألفا|الفا|الحضرى|الحضري|Alpha|أعمال الدهانات|ديكورات بديل/i.test(raw.tagline);
+      const hasLegacyTaglineEn = !raw.taglineEn || /Alpha|Al-Hadari|Al-Riyadh Decor/i.test(raw.taglineEn);
+      const hasLegacyBio = !raw.authorBio || /ألفا|الفا|الحضرى|الحضري|Alpha|مدونة/i.test(raw.authorBio);
       const hasLegacyTheme = !raw.themeColor || raw.themeColor === 'blue';
+      const hasLegacyPitch =
+        !raw.assistantNegotiation?.welcomePitch ||
+        /الرياض للتشطيب الداخلي والدهانات|الدهانات العصرية|مدونة الرياض/i.test(raw.assistantNegotiation.welcomePitch);
       return {
         ...INITIAL_SETTINGS,
         ...raw,
         blogName: hasLegacyBrand ? INITIAL_SETTINGS.blogName : raw.blogName!,
-        blogNameEn: !raw.blogNameEn || /Alpha/i.test(raw.blogNameEn) ? INITIAL_SETTINGS.blogNameEn : raw.blogNameEn,
+        blogNameEn:
+          !raw.blogNameEn || /Alpha|Al-Riyadh Decor/i.test(raw.blogNameEn)
+            ? INITIAL_SETTINGS.blogNameEn
+            : raw.blogNameEn,
         tagline: hasLegacyTagline ? INITIAL_SETTINGS.tagline : raw.tagline!,
         taglineEn: hasLegacyTaglineEn ? INITIAL_SETTINGS.taglineEn : raw.taglineEn!,
         authorName: 'استاذ : سيد عوض',
@@ -62,10 +71,20 @@ export default function App() {
         autoPublish: {
           ...INITIAL_SETTINGS.autoPublish,
           ...(raw.autoPublish || {}),
+          selectedTopics:
+            hasLegacyBrand || !Array.isArray(raw.autoPublish?.selectedTopics) || raw.autoPublish.selectedTopics.length === 0
+              ? INITIAL_SETTINGS.autoPublish.selectedTopics
+              : raw.autoPublish.selectedTopics,
           targetWordCount: Math.max(1000, Math.min(10000, Number(raw.autoPublish?.targetWordCount) || 1500)),
         },
-        socialBroadcast: raw.socialBroadcast || INITIAL_SETTINGS.socialBroadcast,
-        assistantNegotiation: raw.assistantNegotiation || INITIAL_SETTINGS.assistantNegotiation,
+        socialBroadcast: {
+          ...INITIAL_SETTINGS.socialBroadcast,
+          ...(raw.socialBroadcast || {}),
+          history: [],
+        },
+        assistantNegotiation: hasLegacyPitch
+          ? INITIAL_SETTINGS.assistantNegotiation
+          : (raw.assistantNegotiation || INITIAL_SETTINGS.assistantNegotiation),
         ads: raw.ads || INITIAL_SETTINGS.ads,
       };
     };
@@ -331,13 +350,17 @@ export default function App() {
   useEffect(() => {
     let mounted = true;
 
+    try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY_ARTICLES);
+    } catch {}
+
     const loadStaticFallbackArticles = () => {
       try {
         const storedRaw = localStorage.getItem(STORAGE_KEY_ARTICLES);
         if (storedRaw) {
           const parsed = JSON.parse(storedRaw);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed as Article[];
+            return (parsed as Article[]).filter((a) => !isLegacyPreResetArticle(a));
           }
         }
       } catch {}
@@ -347,10 +370,10 @@ export default function App() {
     const mergeArticleLists = (primary: Article[], secondary: Article[]): Article[] => {
       const map = new Map<string, Article>();
       for (const art of secondary) {
-        if (art?.id) map.set(art.id, art);
+        if (art?.id && !isLegacyPreResetArticle(art)) map.set(art.id, art);
       }
       for (const art of primary) {
-        if (!art?.id) continue;
+        if (!art?.id || isLegacyPreResetArticle(art)) continue;
         const existing = map.get(art.id);
         if (existing) {
           const mergedComments = [...(art.comments || []), ...(existing.comments || [])].filter(
@@ -409,10 +432,11 @@ export default function App() {
           resolveDeepLinkArticle(merged);
           setIsArticlesLoading(false);
 
-          // If owner already holds valid write proof locally, sync any local-only published articles up to Firestore
+          // If owner already holds valid write proof locally, clean up any legacy pre-reset docs and sync new ones
           if (loggedIn && getStoredOwnerGateProof()) {
+            purgeArticlesFromFirestore({ onlyLegacy: true }).catch(() => {});
             const fsIds = new Set(fsArticles.map((a) => a.id));
-            const unsynced = fallbackList.filter((a) => a.status !== 'draft' && !fsIds.has(a.id));
+            const unsynced = fallbackList.filter((a) => a.status !== 'draft' && !fsIds.has(a.id) && !isLegacyPreResetArticle(a));
             if (unsynced.length > 0) {
               syncMultipleArticlesToFirestore(unsynced).catch(() => {});
             }
@@ -450,7 +474,9 @@ export default function App() {
 
         const dbArticles = await res.json();
         if (!mounted) return;
-        const normalizedList: Article[] = Array.isArray(dbArticles) ? dbArticles : [];
+        const normalizedList: Article[] = Array.isArray(dbArticles)
+          ? dbArticles.filter((a: Article) => !isLegacyPreResetArticle(a))
+          : [];
         const mergedList = fsArticles.length > 0
           ? mergeArticleLists(normalizedList, fsArticles)
           : normalizedList;
@@ -461,6 +487,10 @@ export default function App() {
         } catch {}
         resolveDeepLinkArticle(mergedList);
         setIsArticlesLoading(false);
+
+        if (loggedIn && getStoredOwnerGateProof()) {
+          purgeArticlesFromFirestore({ onlyLegacy: true }).catch(() => {});
+        }
       })
       .catch(async (err) => {
         if (!mounted) return;
@@ -485,14 +515,14 @@ export default function App() {
     // 3. Fetch permanent settings from Cloud SQL or Cloud Firestore (migrating legacy brand/owner strings)
     const applyMigratedRemoteSettings = (remote: Partial<SiteSettings>) => {
       setSettings((prev) => {
-        const hasLegacyBrand = !remote.blogName || /ألفا|الفا|Alpha/i.test(remote.blogName);
-        const hasLegacyTagline = !remote.tagline || /ألفا|الفا|الحضرى|الحضري|Alpha/i.test(remote.tagline);
-        const hasLegacyBio = !remote.authorBio || /ألفا|الفا|الحضرى|الحضري|Alpha/i.test(remote.authorBio);
+        const hasLegacyBrand = !remote.blogName || /ألفا|الفا|Alpha|الرياض للتشطيب|مدونة الرياض/i.test(remote.blogName);
+        const hasLegacyTagline = !remote.tagline || /ألفا|الفا|الحضرى|الحضري|Alpha|أعمال الدهانات|ديكورات بديل/i.test(remote.tagline);
+        const hasLegacyBio = !remote.authorBio || /ألفا|الفا|الحضرى|الحضري|Alpha|مدونة/i.test(remote.authorBio);
         return {
           ...prev,
           ...remote,
           blogName: hasLegacyBrand ? INITIAL_SETTINGS.blogName : remote.blogName!,
-          blogNameEn: !remote.blogNameEn || /Alpha/i.test(remote.blogNameEn) ? INITIAL_SETTINGS.blogNameEn : remote.blogNameEn,
+          blogNameEn: !remote.blogNameEn || /Alpha|Al-Riyadh Decor/i.test(remote.blogNameEn) ? INITIAL_SETTINGS.blogNameEn : remote.blogNameEn,
           tagline: hasLegacyTagline ? INITIAL_SETTINGS.tagline : remote.tagline!,
           authorBio: hasLegacyBio ? INITIAL_SETTINGS.authorBio : remote.authorBio!,
           authorName: 'استاذ : سيد عوض',
@@ -566,10 +596,11 @@ export default function App() {
         const res = await fetch(endpoint);
         if (res.ok && isJsonResponse(res)) {
           const dbArticles = await res.json();
-          if (Array.isArray(dbArticles) && dbArticles.length > 0) {
-            setArticles(dbArticles);
+          if (Array.isArray(dbArticles)) {
+            const cleanDb = dbArticles.filter((a: Article) => !isLegacyPreResetArticle(a));
+            setArticles(cleanDb);
             try {
-              localStorage.setItem(STORAGE_KEY_ARTICLES, JSON.stringify(dbArticles));
+              localStorage.setItem(STORAGE_KEY_ARTICLES, JSON.stringify(cleanDb));
             } catch {}
             return;
           }
@@ -579,13 +610,15 @@ export default function App() {
         if (fsArticles.length > 0) {
           setArticles((prev) => {
             const draftOnly = adminUserRef.current?.isLoggedIn
-              ? prev.filter((a) => a.status === 'draft')
+              ? prev.filter((a) => a.status === 'draft' && !isLegacyPreResetArticle(a))
               : [];
             const prevPublishedIds = new Set(fsArticles.map((a) => a.id));
-            const localExtra = prev.filter((a) => a.status !== 'draft' && !prevPublishedIds.has(a.id));
+            const localExtra = prev.filter(
+              (a) => a.status !== 'draft' && !prevPublishedIds.has(a.id) && !isLegacyPreResetArticle(a)
+            );
             const baseMap = new Map<string, Article>();
             [...INITIAL_ARTICLES, ...localExtra, ...fsArticles, ...draftOnly].forEach((a) => {
-              if (!a?.id) return;
+              if (!a?.id || isLegacyPreResetArticle(a)) return;
               const existing = baseMap.get(a.id);
               if (existing) {
                 baseMap.set(a.id, {
@@ -714,6 +747,26 @@ export default function App() {
     }
   };
 
+  // Purge ALL articles across memory, localStorage, PostgreSQL & Cloud Firestore
+  const handlePurgeAllArticles = async () => {
+    setArticles([]);
+    setSelectedArticle(null);
+    try {
+      localStorage.removeItem(STORAGE_KEY_ARTICLES);
+      localStorage.removeItem(LEGACY_STORAGE_KEY_ARTICLES);
+    } catch {}
+
+    await purgeArticlesFromFirestore({ onlyLegacy: false }).catch((err) =>
+      console.warn('Firestore purge warning:', err)
+    );
+
+    try {
+      await fetchWithAuth('/api/db/articles', { method: 'DELETE' });
+    } catch (err) {
+      console.warn('Server DB purge warning:', err);
+    }
+  };
+
   // Add comment to an article (persisted locally and to Firestore comments subcollection)
   const handleAddComment = (articleId: string, comment: Comment) => {
     setArticles((prev) => {
@@ -824,9 +877,13 @@ export default function App() {
     setAdminUser(user);
     setIsAdminLoginOpen(false);
     setActiveTab('backend');
-    // Push any local-only published articles to Cloud Firestore so all visitors can view them
+    // Purge any legacy pre-reset articles in Firestore & sync current Atelier v2 items
     if (getStoredOwnerGateProof()) {
-      syncMultipleArticlesToFirestore(articlesRef.current).catch(() => {});
+      purgeArticlesFromFirestore({ onlyLegacy: true }).catch(() => {});
+      const cleanLocal = articlesRef.current.filter((a) => !isLegacyPreResetArticle(a));
+      if (cleanLocal.length > 0) {
+        syncMultipleArticlesToFirestore(cleanLocal).catch(() => {});
+      }
       savePublicSettingsToFirestore(settings).catch(() => {});
     }
     // Fetch all articles including drafts once authenticated as admin (when JSON backend exists)
@@ -834,9 +891,10 @@ export default function App() {
       .then((res) => (res.ok && isJsonResponse(res) ? res.json() : null))
       .then((list) => {
         if (Array.isArray(list)) {
-          setArticles(list);
-          if (getStoredOwnerGateProof()) {
-            syncMultipleArticlesToFirestore(list).catch(() => {});
+          const clean = list.filter((a: Article) => !isLegacyPreResetArticle(a));
+          setArticles(clean);
+          if (getStoredOwnerGateProof() && clean.length > 0) {
+            syncMultipleArticlesToFirestore(clean).catch(() => {});
           }
         }
       })
@@ -1031,6 +1089,7 @@ export default function App() {
               articles={articles}
               onPublishArticle={handlePublishArticle}
               onDeleteArticle={handleDeleteArticle}
+              onPurgeAllArticles={handlePurgeAllArticles}
               onViewArticle={handleSelectArticle}
               onResetData={handleResetData}
               onImportArticles={handleImportArticles}
@@ -1129,18 +1188,18 @@ export default function App() {
             <span>{settings.language === 'ar' ? 'الصفحة الرئيسية' : 'Home'}</span>
           </button>
 
-          {/* 2. Quick News Shortcut */}
+          {/* 2. Quick Spec Dossiers Shortcut */}
           <button
             type="button"
             onClick={() => {
-              setSelectedCategory('أحدث الأخبار والمستجدات');
+              setSelectedCategory('الكل');
               navigateToTab('articles');
             }}
             className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-white/10 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
-            title={settings.language === 'ar' ? 'أحدث الأخبار والمستجدات' : 'Latest News'}
+            title={settings.language === 'ar' ? 'مكتبة ملفات المواصفات الهندسية' : 'Engineering Spec Library'}
           >
             <Newspaper className="w-3.5 h-3.5 text-amber-400" />
-            <span>{settings.language === 'ar' ? 'الأخبار' : 'News'}</span>
+            <span>{settings.language === 'ar' ? 'المواصفات' : 'Specs'}</span>
           </button>
 
           {/* 3. Send / Share Page Button */}

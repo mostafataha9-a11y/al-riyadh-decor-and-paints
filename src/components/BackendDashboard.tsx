@@ -51,6 +51,7 @@ interface BackendDashboardProps {
   articles: Article[];
   onPublishArticle: (article: Article) => Promise<any> | void;
   onDeleteArticle: (articleId: string) => void;
+  onPurgeAllArticles?: () => Promise<void> | void;
   onViewArticle: (article: Article) => void;
   onResetData: () => void;
   onImportArticles: (articles: Article[]) => void;
@@ -66,6 +67,7 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
   articles,
   onPublishArticle,
   onDeleteArticle,
+  onPurgeAllArticles,
   onViewArticle,
   onResetData,
   onImportArticles,
@@ -82,6 +84,8 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
 
   // In-app deletion dialog states (safe inside iframes, zero reliance on window.confirm)
   const [articleToDelete, setArticleToDelete] = useState<Article | null>(null);
+  const [isPurgeAllModalOpen, setIsPurgeAllModalOpen] = useState(false);
+  const [isPurgingAll, setIsPurgingAll] = useState(false);
   const [supervisorToDelete, setSupervisorToDelete] = useState<any | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -95,7 +99,24 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
     const title = articleToDelete.title;
     onDeleteArticle(articleToDelete.id);
     setArticleToDelete(null);
-    triggerToast(isAr ? `تم حذف مقال «${title}» بنجاح من الموقع!` : `Article deleted successfully!`);
+    triggerToast(isAr ? `تم حذف ملف «${title}» بنجاح من الاستوديو!` : `Spec dossier deleted successfully!`);
+  };
+
+  const handleConfirmPurgeAll = async () => {
+    if (!onPurgeAllArticles) {
+      setIsPurgeAllModalOpen(false);
+      return;
+    }
+    setIsPurgingAll(true);
+    try {
+      await onPurgeAllArticles();
+      setIsPurgeAllModalOpen(false);
+      triggerToast(isAr ? 'تم حذف جميع المقالات والملفات السابقة نهائياً من الموقع وقاعدة البيانات!' : 'All articles permanently purged!');
+    } catch {
+      triggerToast(isAr ? 'حدث خطأ أثناء حذف المقالات.' : 'Failed to purge articles.');
+    } finally {
+      setIsPurgingAll(false);
+    }
   };
 
   const handleToggleAutoPublish = async () => {
@@ -260,10 +281,10 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
       : []),
     { id: 'settings', labelAr: 'إعدادات الموقع وتخصيص العرض', labelEn: 'General Settings', icon: Settings },
     { id: 'ads' as BackendSubTab, labelAr: 'الأكواد الإعلانية (5 مواضع ذكية)', labelEn: 'Smart Ad Codes (5 Slots)', icon: Tv, highlight: true },
-    { id: 'manage-articles', labelAr: 'إدارة وحذف وتعديل المقالات', labelEn: 'Manage & Delete Posts', icon: FileText, highlight: true },
+    { id: 'manage-articles', labelAr: 'إدارة ملفات المواصفات والأدلة', labelEn: 'Manage Spec Dossiers', icon: FileText, highlight: true },
     { id: 'supervisors', labelAr: 'المشرفين وفريق العمل (حذف وإضافة)', labelEn: 'Supervisors & Team', icon: Users, highlight: true },
-    { id: 'smart-creator', labelAr: 'صانع المقالات الذكي (AI)', labelEn: 'Smart AI Creator', icon: Sparkles },
-    { id: 'manual-creator', labelAr: 'كتابة مقال يدوياً', labelEn: 'Write Manual Post', icon: Edit3 },
+    { id: 'smart-creator', labelAr: 'استوديو المواصفات الذكي (AI)', labelEn: 'Atelier AI Studio', icon: Sparkles },
+    { id: 'manual-creator', labelAr: 'بناء ملف مواصفات يدوي', labelEn: 'Modular Blueprint Builder', icon: Edit3 },
     { id: 'auto-publish', labelAr: 'محرك النشر التلقائي (24h)', labelEn: '24h Auto-Publisher', icon: Clock },
     { id: 'social-bot', labelAr: 'بوت نشر الروابط (كل 30 دقيقة)', labelEn: 'Social Link Bot (30m)', icon: Bot, highlight: true },
     { id: 'social-broadcast', labelAr: 'تفويض ونشر السوشيال ميديا', labelEn: 'Social Broadcast', icon: Share2 },
@@ -290,7 +311,7 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base sm:text-lg font-black text-white">
-                {isAr ? 'لوحة تحكم وإدارة الموقع (الباك إند)' : 'Al-Riyadh Backend Portal'}
+                {isAr ? 'مركز إدارة استوديو الرياض المعماري (الباك إند)' : 'Al-Riyadh Architectural Studio Backend'}
               </h2>
               <span className="px-2 py-0.5 rounded-full bg-zinc-800 text-stone-200 text-[10px] font-bold border border-zinc-700 flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3 text-emerald-400" />
@@ -611,31 +632,77 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
               <div>
                 <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                   <FileText className="w-5 h-5 text-zinc-800 dark:text-amber-400" />
-                  <span>{isAr ? 'إدارة وتعديل مقالات الموقع' : 'Articles Management'}</span>
+                  <span>{isAr ? 'إدارة ملفات المواصفات والأدلة الهندسية' : 'Studio Spec Dossiers Management'}</span>
                 </h3>
                 <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">
-                  {isAr ? `إجمالي المقالات: ${articles.length} مقال` : `Total published articles: ${articles.length}`}
+                  {isAr ? `إجمالي الملفات المنشورة والمسودات: ${articles.length} ملف` : `Total published dossiers: ${articles.length}`}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {articles.length > 0 && onPurgeAllArticles && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPurgeAllModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-md shadow-rose-600/20"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'حذف جميع المقالات نهائياً' : 'Purge All Articles'}</span>
+                  </button>
+                )}
                 <button
                   onClick={() => setActiveSubTab('smart-creator')}
                   className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-black via-zinc-700 to-black hover:via-zinc-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-md shadow-black/20"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'مقال ذكي جديد' : 'New Smart Post'}</span>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{isAr ? 'ملف مواصفات ذكي (AI)' : 'New AI Blueprint'}</span>
                 </button>
                 <button
                   onClick={() => setActiveSubTab('manual-creator')}
                   className="px-3.5 py-2 rounded-xl bg-[#EADFD0] dark:bg-zinc-800 hover:bg-[#DFD2BF] text-zinc-800 dark:text-stone-200 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer border border-[#D8CBB8] dark:border-zinc-700"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'كتابة مقال يدوي' : 'Manual Post'}</span>
+                  <span>{isAr ? 'بناء ملف يدوي' : 'Manual Blueprint'}</span>
                 </button>
               </div>
             </div>
 
+            {articles.length === 0 ? (
+              <div className="p-8 sm:p-12 rounded-2xl bg-[#EADFD0]/70 dark:bg-zinc-800/50 border-2 border-dashed border-[#D8CBB8] dark:border-zinc-700 text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-zinc-900 text-amber-300 flex items-center justify-center mx-auto shadow-md">
+                  <Sparkles className="w-7 h-7" />
+                </div>
+                <div className="space-y-1.5">
+                  <h4 className="text-base sm:text-lg font-black text-zinc-900 dark:text-white">
+                    {isAr ? 'الاستوديو جاهز — لا توجد مقالات قديمة حالياً' : 'Studio Ready — Zero Legacy Articles'}
+                  </h4>
+                  <p className="text-xs text-stone-600 dark:text-stone-400 max-w-lg mx-auto leading-relaxed">
+                    {isAr
+                      ? 'تم تنظيف أرشيف المقالات بالكامل لتبدأ بنشر ملفات المواصفات الهندسية بالنسق المعماري الجديد (Atelier Blueprint v2).'
+                      : 'All previous articles have been cleared. Start publishing your first Architectural Blueprint v2 dossier.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab('smart-creator')}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-black via-zinc-700 to-black hover:via-zinc-600 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-md"
+                  >
+                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <span>{isAr ? 'ابدأ باستوديو المواصفات الذكي' : 'Open Atelier AI Studio'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubTab('manual-creator')}
+                    className="px-5 py-2.5 rounded-xl bg-[#F8F2E9] dark:bg-zinc-900 border border-[#D8CBB8] dark:border-zinc-700 text-zinc-900 dark:text-white font-bold text-xs flex items-center gap-2 cursor-pointer"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    <span>{isAr ? 'افتح المنشئ المعماري اليدوي' : 'Open Manual Blueprint Builder'}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <>
             {/* Articles Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
@@ -782,6 +849,8 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
                 </div>
               ))}
             </div>
+            </>
+            )}
           </div>
         )}
 
@@ -1097,6 +1166,53 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
               >
                 <Trash2 className="w-4 h-4" />
                 <span>{isAr ? 'تأكيد حذف المشرف' : 'Confirm Removal'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Safe In-App Confirmation Modal: Purge All Articles */}
+      {isPurgeAllModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-3xl p-6 sm:p-8 max-w-md w-full border border-rose-500/40 dark:border-rose-800 shadow-2xl space-y-5 animate-in zoom-in-95">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-zinc-900 dark:text-white">
+                  {isAr ? 'تأكيد حذف جميع المقالات نهائياً' : 'Confirm Purge All Articles'}
+                </h3>
+                <span className="text-xs text-rose-600 dark:text-rose-400 font-semibold">
+                  {isAr ? `سيتم مسح (${articles.length}) ملف من الموقع والسحابة` : `Permanent wipe of ${articles.length} items`}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed bg-[#EADFD0] dark:bg-zinc-800 p-4 rounded-2xl border border-[#D8CBB8] dark:border-zinc-700">
+              {isAr
+                ? 'سيؤدي هذا الإجراء إلى حذف كافة المقالات المنشورة والمسودات من الواجهة المحلية وقاعدة البيانات السحابية تمهيداً للنشر بالنسق المعماري الجديد. لا يمكن التراجع عن هذه الخطوة.'
+                : 'This will permanently delete all existing articles and drafts from both local storage and cloud databases. This action cannot be undone.'}
+            </p>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isPurgingAll}
+                onClick={() => setIsPurgeAllModalOpen(false)}
+                className="px-4 py-2.5 rounded-xl border border-[#D8CBB8] dark:border-zinc-700 text-stone-700 dark:text-stone-300 font-bold text-xs hover:bg-[#EADFD0] dark:hover:bg-zinc-800 transition-all cursor-pointer"
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={isPurgingAll}
+                onClick={handleConfirmPurgeAll}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-rose-600/25 transition-all cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isPurgingAll ? (isAr ? 'جاري المسح...' : 'Purging...') : (isAr ? 'نعم، احذف الكل نهائياً' : 'Yes, Purge All')}</span>
               </button>
             </div>
           </div>
