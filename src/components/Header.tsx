@@ -50,7 +50,7 @@ export const Header: React.FC<HeaderProps> = ({
   // The 6 strict public frontend pages:
   const publicNavItems: { id: ActiveTab; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'home', label: isAr ? 'الرئيسية' : 'Home', icon: Home },
-    { id: 'articles', label: isAr ? 'ملفات المواصفات' : 'Specs Library', icon: BookOpen },
+    { id: 'articles', label: isAr ? 'قسم المقالات' : 'Articles Section', icon: BookOpen },
     { id: 'about', label: isAr ? 'معلومات عنا' : 'About Studio', icon: Info },
     { id: 'contact', label: isAr ? 'اتصل بنا' : 'Contact Us', icon: Mail },
     { id: 'privacy', label: isAr ? 'سياسة الخصوصية' : 'Privacy', icon: ShieldCheck },

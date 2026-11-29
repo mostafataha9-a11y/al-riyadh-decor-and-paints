@@ -1,4 +1,5 @@
 import { Article, SiteSettings } from '../types/blog';
+import { PREVIEW_ARTICLES } from './previewArticles';
 
 export const INITIAL_SETTINGS: SiteSettings = {
   blogName: 'استوديو الرياض المعماري',
@@ -298,8 +299,8 @@ export const INITIAL_SETTINGS: SiteSettings = {
   },
 };
 
-// جميع المقالات السابقة محذوفة بالكامل — جاهز لنظام النشر المعماري الجديد
-export const INITIAL_ARTICLES: Article[] = [];
+// مقالات المعاينة المعمارية المعتمدة وفق نظام Atelier Blueprint v2
+export const INITIAL_ARTICLES: Article[] = PREVIEW_ARTICLES;
 
 export const CATEGORIES = [
   'الكل',

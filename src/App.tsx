@@ -41,6 +41,7 @@ const STORAGE_KEY_SETTINGS = 'alpha_decor_settings_v3';
 const STORAGE_KEY_ARTICLES = 'riyadh_atelier_articles_v4';
 const LEGACY_STORAGE_KEY_ARTICLES = 'alpha_decor_articles_v3';
 const STORAGE_KEY_ADMIN = 'alpha_decor_admin_v3';
+const MANUAL_PURGE_FLAG_KEY = 'atelier_manual_purge_v1';
 
 export default function App() {
   // Load settings with fallback & automatic legacy brand/owner/theme migration to الرياض / استاذ : سيد عوض
@@ -356,6 +357,9 @@ export default function App() {
 
     const loadStaticFallbackArticles = () => {
       try {
+        if (localStorage.getItem(MANUAL_PURGE_FLAG_KEY) === '1') {
+          return [];
+        }
         const storedRaw = localStorage.getItem(STORAGE_KEY_ARTICLES);
         if (storedRaw) {
           const parsed = JSON.parse(storedRaw);
@@ -670,6 +674,7 @@ export default function App() {
       setArticles((prev) => {
         const nextList = [normalized, ...prev.filter((a) => a.id !== normalized.id)];
         try {
+          localStorage.removeItem(MANUAL_PURGE_FLAG_KEY);
           localStorage.setItem(STORAGE_KEY_ARTICLES, JSON.stringify(nextList));
         } catch {}
         return nextList;
@@ -752,6 +757,7 @@ export default function App() {
     setArticles([]);
     setSelectedArticle(null);
     try {
+      localStorage.setItem(MANUAL_PURGE_FLAG_KEY, '1');
       localStorage.removeItem(STORAGE_KEY_ARTICLES);
       localStorage.removeItem(LEGACY_STORAGE_KEY_ARTICLES);
     } catch {}
@@ -848,6 +854,7 @@ export default function App() {
   const handleResetData = () => {
     setSettings(INITIAL_SETTINGS);
     setArticles(INITIAL_ARTICLES);
+    localStorage.removeItem(MANUAL_PURGE_FLAG_KEY);
     localStorage.removeItem(STORAGE_KEY_SETTINGS);
     localStorage.removeItem(STORAGE_KEY_ARTICLES);
   };
@@ -1196,10 +1203,10 @@ export default function App() {
               navigateToTab('articles');
             }}
             className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-white/10 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
-            title={settings.language === 'ar' ? 'مكتبة ملفات المواصفات الهندسية' : 'Engineering Spec Library'}
+            title={settings.language === 'ar' ? 'قسم المقالات الهندسية' : 'Articles Section'}
           >
             <Newspaper className="w-3.5 h-3.5 text-amber-400" />
-            <span>{settings.language === 'ar' ? 'المواصفات' : 'Specs'}</span>
+            <span>{settings.language === 'ar' ? 'قسم المقالات' : 'Articles'}</span>
           </button>
 
           {/* 3. Send / Share Page Button */}

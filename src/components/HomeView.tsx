@@ -303,7 +303,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-stone-100 font-semibold text-xs sm:text-sm border border-zinc-600/60 backdrop-blur-md transition-all cursor-pointer"
               >
                 <FileText className="w-4 h-4 text-amber-300" />
-                <span>{isAr ? 'استعراض ملفات المواصفات' : 'Browse Spec Dossiers'}</span>
+                <span>{isAr ? 'تصفح قسم المقالات' : 'Browse Articles Section'}</span>
               </button>
             </div>
 
@@ -546,8 +546,40 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Main Content Layout (Articles Grid + WordPress Sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Main Feed Column */}
+        {/* Main Feed Column — Explicit قسم المقالات */}
         <main className="lg:col-span-8 space-y-6 min-w-0">
+          {/* Explicit Articles Section Header */}
+          <div className="bg-gradient-to-r from-black via-zinc-900 to-black text-white rounded-2xl p-4 sm:p-6 border border-zinc-700/80 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-400/15 text-amber-300 border border-amber-400/30 text-[11px] font-bold">
+                  <Sparkles className="w-3 h-3" />
+                  <span>{isAr ? 'قسم المقالات' : 'Articles Section'}</span>
+                </span>
+                <span className="text-[11px] font-semibold text-stone-300">
+                  {isAr ? `(${filteredArticles.length} مقال للمعاينة)` : `(${filteredArticles.length} preview articles)`}
+                </span>
+              </div>
+              <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
+                <FileText className="w-5 h-5 text-amber-400 shrink-0" />
+                <span>{isAr ? 'قسم المقالات الهندسية للتشطيب المتكامل' : 'Engineering & Interior Finishing Articles'}</span>
+              </h2>
+              <p className="text-xs text-stone-300">
+                {isAr
+                  ? 'مقالات وأدلة تنفيذية معتمدة للمعاينة عبر مراحل التأسيس، الأسقف والإضاءة، التكسيات، الأرضيات، الدهانات، والاستلام الهندسي.'
+                  : 'Curated architectural finishing articles covering MEP base, ceilings, cladding, flooring, coatings, and QA.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('articles')}
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-xs shadow-md transition-all cursor-pointer"
+            >
+              <span>{isAr ? 'عرض قسم المقالات بالكامل' : 'Open Full Articles Section'}</span>
+              <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+            </button>
+          </div>
+
           {/* Filter Bar: Categories, Search, Layout & Articles per page indicator */}
           <div className="bg-[#F8F2E9] dark:bg-zinc-900 rounded-2xl p-4 sm:p-5 border border-[#D8CBB8] dark:border-zinc-800 shadow-xs space-y-4">
             {/* Search Input */}

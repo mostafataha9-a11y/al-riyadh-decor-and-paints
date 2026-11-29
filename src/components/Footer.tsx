@@ -250,7 +250,7 @@ export const Footer: React.FC<FooterProps> = ({
                   className="hover:text-white transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'مكتبة ملفات المواصفات' : 'Specs Library'}</span>
+                  <span>{isAr ? 'قسم المقالات الهندسية' : 'Articles Section'}</span>
                 </button>
               </li>
               <li>

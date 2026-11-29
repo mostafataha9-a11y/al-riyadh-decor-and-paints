@@ -31,12 +31,16 @@ import { hammingDistance } from '../utils/imageHasher.ts';
 // ----------------------------------------------------
 // RESILIENT IN-MEMORY CACHE (Always keeps articles accessible)
 // ----------------------------------------------------
-const ARTICLES_CACHE_FILE = '/tmp/riyadh_atelier_articles_v4.json';
+const ARTICLES_CACHE_FILE = '/tmp/riyadh_atelier_articles_v5.json';
 const LEGACY_ARTICLES_CACHE_FILE = '/tmp/alpha_memory_articles.json';
+const PREV_ARTICLES_CACHE_FILE = '/tmp/riyadh_atelier_articles_v4.json';
 
 try {
   if (fs.existsSync(LEGACY_ARTICLES_CACHE_FILE)) {
     fs.unlinkSync(LEGACY_ARTICLES_CACHE_FILE);
+  }
+  if (fs.existsSync(PREV_ARTICLES_CACHE_FILE)) {
+    fs.unlinkSync(PREV_ARTICLES_CACHE_FILE);
   }
 } catch {
   // ignore
@@ -245,6 +249,50 @@ export async function seedInitialDataIfEmpty() {
       }).onConflictDoNothing();
       // Also update main_settings to new studio persona defaults if present
       await db.update(settings).set({ data: INITIAL_SETTINGS }).where(eq(settings.key, 'main_settings')).catch(() => {});
+    }
+
+    // 3b. One-time seed of Atelier v2 Preview Articles when articles table is empty
+    const existingPreviewSeed = await db.select().from(settings).where(eq(settings.key, 'atelier_preview_v1_seeded'));
+    if (existingPreviewSeed.length === 0 && INITIAL_ARTICLES.length > 0) {
+      const existingAnyArticle = await db.select({ id: articles.id }).from(articles).limit(1);
+      if (existingAnyArticle.length === 0) {
+        for (const art of INITIAL_ARTICLES) {
+          await db
+            .insert(articles)
+            .values({
+              id: art.id,
+              title: art.title,
+              slug: art.slug,
+              excerpt: art.excerpt,
+              content: art.content,
+              featuredImage: art.featuredImage,
+              authorName: art.author?.name || 'استاذ : سيد عوض',
+              authorRole: art.author?.role || 'المدير الفني ومستشار التشطيب المعماري',
+              category: art.category,
+              tags: art.tags || [],
+              imageCaptions: art.imageCaptions || [],
+              readingTime: art.readingTime || 6,
+              views: art.views || 0,
+              likes: art.likes || 0,
+              comments: art.comments || [],
+              status: art.status || 'published',
+              isAutoPublished: Boolean(art.isAutoPublished),
+              adSenseCompliant: art.adSenseCompliant !== false,
+              publishedAt: art.publishedAt ? new Date(art.publishedAt) : new Date(),
+              updatedAt: new Date(),
+            })
+            .onConflictDoNothing()
+            .catch(() => {});
+        }
+      }
+      await db
+        .insert(settings)
+        .values({
+          key: 'atelier_preview_v1_seeded',
+          data: { seededAt: new Date().toISOString(), count: INITIAL_ARTICLES.length },
+        })
+        .onConflictDoNothing()
+        .catch(() => {});
     }
 
     // 4. Seed social channels if empty

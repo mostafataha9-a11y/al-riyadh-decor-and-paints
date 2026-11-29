@@ -86,7 +86,10 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
           );
         });
       } else {
-        result = result.filter((a) => a.category === selectedCategory);
+        result = result.filter((a) => {
+          const spec = parseAtelierSpec(a.content);
+          return a.category === selectedCategory || spec?.phase === selectedCategory;
+        });
       }
     }
 
@@ -133,10 +136,10 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
 
   return (
     <div className="space-y-8 pb-16 animate-in fade-in duration-300">
-      {/* Interactive Breadcrumb Navigation: Homepage > Spec Library */}
+      {/* Interactive Breadcrumb Navigation: Homepage > Articles Section */}
       <SubpageBreadcrumb
         isAr={isAr}
-        currentPageTitle={isAr ? 'مكتبة ملفات المواصفات الهندسية' : 'Engineering Spec Dossiers'}
+        currentPageTitle={isAr ? 'قسم المقالات' : 'Articles Section'}
         onNavigateHome={onNavigateHome || (() => window.location.hash = '')}
       />
 
@@ -145,15 +148,15 @@ export const ArticlesView: React.FC<ArticlesViewProps> = ({
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-800/80 text-stone-200 text-xs font-semibold backdrop-blur-sm border border-zinc-600/50">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>{isAr ? 'مكتبة المواصفات الهندسية — Atelier Blueprint v2' : 'Engineering Spec Library'}</span>
+            <span>{isAr ? 'قسم المقالات الهندسية — Atelier Blueprint v2' : 'Articles Section — Atelier Blueprint v2'}</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-black">
-            {isAr ? 'ملفات المواصفات وأدلة التشطيب المتكامل' : 'Al-Riyadh Architectural Spec Library'}
+            {isAr ? 'قسم المقالات وأدلة التشطيب المتكامل' : 'Al-Riyadh Articles & Architectural Spec Guides'}
           </h1>
           <p className="text-stone-300 text-xs sm:text-sm leading-relaxed">
             {isAr
-              ? `مكتبة هندسية منظمة تشمل مواصفات التأسيس والمحارة، الأسقف والإضاءة، التكسيات والأرضيات، أنظمة الدهانات، وبروتوكولات الاستلام بإشراف «${authorName}».`
-              : `Structured technical dossiers across all interior finishing phases supervised by ${authorName}.`}
+              ? `مكتبة مقالات هندسية منظمة تشمل مواصفات التأسيس والمحارة، الأسقف والإضاءة، التكسيات والأرضيات، أنظمة الدهانات، وبروتوكولات الاستلام بإشراف «${authorName}».`
+              : `Structured technical articles and finishing dossiers across all interior finishing phases supervised by ${authorName}.`}
           </p>
 
           {onNavigateHome && (
